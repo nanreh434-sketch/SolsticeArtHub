@@ -579,7 +579,7 @@ app.MapPost("/api/orders", async (HttpContext context, CheckoutRequest request) 
             if (provider == "xendit")
             {
                 var session = await Xendit.CreatePaymentSessionAsync(
-                    secretKey!, request.PaymentMethod, reference, user.Id, subtotalCents, request.ShippingName.Trim(),
+                    secretKey!, request.PaymentMethod, reference, subtotalCents, request.ShippingName.Trim(),
                     user.Email, successUrl, cancelUrl, context.RequestAborted);
                 paymentSessionId = session.SessionId;
                 checkoutUrl = session.CheckoutUrl;
@@ -2023,7 +2023,7 @@ public static class Xendit
     }
 
     public static async Task<XenditCheckout> CreatePaymentSessionAsync(
-        string secretKey, string method, string reference, int customerId, long amountCents, string customerName,
+        string secretKey, string method, string reference, long amountCents, string customerName,
         string? email, string successUrl, string cancelUrl, CancellationToken cancellationToken)
     {
         var channel = method switch
@@ -2045,7 +2045,7 @@ public static class Xendit
             individualDetail["surname"] = string.Concat(nameParts.Skip(1));
         var customer = new Dictionary<string, object?>
         {
-            ["reference_id"] = "solsticecollector" + customerId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["reference_id"] = "solsticecustomer" + reference.Replace("-", ""),
             ["type"] = "INDIVIDUAL",
             ["individual_detail"] = individualDetail
         };
