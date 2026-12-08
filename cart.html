@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your Cart - Solstice Art Hub</title>
+    <link rel="stylesheet" href="css/style.css?v=artwork-upload-v1">
+</head>
+<body>
+<header>
+    <a class="logo" href="index.html">
+        <img src="assets/logo.png" alt="Solstice Art Hub">
+        <span>SOLSTICE<br>ART HUB</span>
+    </a>
+    <nav>
+        <a href="index.html#featured">Explore</a>
+        <a href="index.html#artists">Artists</a>
+        <a href="index.html#how-works">About</a>
+        <a href="index.html#footer">Contact</a>
+    </nav>
+    <div class="user-menu">
+        <a class="cart-emoji" href="cart.html">Cart</a>
+        <button type="button" onclick="window.location.href='collector-dashboard.html'">Saved</button>
+        <button onclick="window.location.href='Login.html'" type="button" data-account-login>Artist Login</button>
+    </div>
+</header>
+
+<main class="cart-page">
+    <h1>Your Cart</h1>
+    <div class="cart-layout">
+        <section class="cart-items" id="cart-items" aria-live="polite"></section>
+
+        <aside class="order-summary">
+            <h2>Order Summary</h2>
+            <div><span>Subtotal</span><strong id="subtotal">₱800</strong></div>
+            <div><span>Shipping</span><strong>Free</strong></div>
+            <div class="summary-total"><span>Total</span><strong id="total">₱800</strong></div>
+            <form id="checkout-form">
+                <h3>Shipping details</h3>
+                <label for="shipping-name">Full name</label>
+                <input id="shipping-name" name="shippingName" type="text" maxlength="100" required>
+                <label for="shipping-address">Street address</label>
+                <input id="shipping-address" name="address" type="text" maxlength="200" required>
+                <label for="shipping-city">City</label>
+                <input id="shipping-city" name="city" type="text" maxlength="100" required>
+                <label for="shipping-postal">Postal code</label>
+                <input id="shipping-postal" name="postalCode" type="text" maxlength="20" required>
+                <label for="payment-method">Payment method</label>
+                <select id="payment-method" name="paymentMethod" required>
+                    <option value="card">Credit or debit card</option>
+                    <option value="gcash">GCash</option>
+                </select>
+                <p id="payment-mode-notice" role="status">Checking checkout availability…</p>
+                <p id="payment-message" role="status" aria-live="polite" hidden></p>
+                <button class="primary checkout-button" id="checkout-button" type="submit">Continue to payment</button>
+            </form>
+            <button class="secondary continue-button" type="button" onclick="window.location.href='index.html#featured'">Continue Shopping</button>
+        </aside>
+    </div>
+</main>
+
+<script src="js/api.js?v=checkout-error-detail-v1"></script>
+<script>
+const cartItems = document.getElementById('cart-items');
+const checkoutForm = document.getElementById('checkout-form');
+let cart = [];
+let paymentAvailable = false;
+let demoMode = false;
+let testMode = false;
+const money = (amount) => '₱' + Number(amount).toLocaleString();
+
+function renderCart(result) {
+    cart = result.items;
+    cartItems.replaceChildren();
+    if (!cart.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-cart';
+        empty.innerHTML = '<h2>Your cart is empty</h2><p>Explore original works from independent artists.</p><a class="primary" href="index.html#featured">Browse artworks</a>';
+        cartItems.appendChild(empty);
+        document.getElementById('checkout-button').disabled = true;
+    } else {
+        document.getElementById('checkout-button').disabled = !paymentAvailable;
+        cart.forEach((item) => {
+            const row = document.createElement('article');
+            row.className = 'cart-item';
+            const image = document.createElement('img');
+            image.src = item.imageUrl;
+            image.alt = item.title;
+            const details = document.createElement('div');
+            details.className = 'cart-item-info';
+            const artist = document.createElement('p');
+            artist.textContent = item.artistName;
+            const title = document.createElement('h2');
+            title.textContent = item.title;
+            const size = document.createElement('span');
+            size.textContent = item.printSize;
+            const actions = document.createElement('div');
+            actions.className = 'cart-item-actions';
+            const amount = document.createElement('strong');
+            amount.textContent = money(item.price * item.quantity);
+            const quantity = document.createElement('input');
+            quantity.type = 'number';
+            quantity.min = '1';
+            quantity.max = String(Math.min(20, item.stock));
+            quantity.value = String(item.quantity);
+            quantity.setAttribute('aria-label', 'Quantity for ' + item.title);
+            quantity.addEventListener('change', async () => {
+                try {
+                    await Api.request('/cart/' + item.id, { method:'PUT', body:JSON.stringify({ quantity:Number(quantity.value) }) });
+                    await loadCart();
+                } catch (error) { alert(error.message); await loadCart(); }
+            });
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.textContent = 'Remove';
+            remove.addEventListener('click', async () => {
+                try { await Api.request('/cart/' + item.id, { method:'DELETE' }); await loadCart(); }
+                catch (error) { alert(error.message); }
+            });
+            details.append(artist, title, size);
+            actions.append(amount, quantity, remove);
+            row.append(image, details, actions);
+            cartItems.appendChild(row);
+        });
+    }
+    document.getElementById('subtotal').textContent = money(result.subtotal);
+    document.getElementById('total').textContent = money(result.total);
+}
+
+async function loadCart() {
+    renderCart(await Api.request('/cart'));
+}
+
+async function loadPaymentConfig() {
+    const config = await Api.request('/payments/config');
+    paymentAvailable = config.configured;
+    demoMode = config.demo;
+    testMode = config.test;
+    const providerName = config.provider === 'paymongo' ? 'PayMongo' : 'Xendit';
+    const notice = document.getElementById('payment-mode-notice');
+    const button = document.getElementById('checkout-button');
+    if (demoMode) {
+        notice.textContent = 'Demo checkout only: no card or GCash payment will be taken, stock will not change, and this will not count as a sale.';
+        button.textContent = 'Start demo checkout';
+    } else if (paymentAvailable) {
+        notice.textContent = testMode
+            ? providerName + ' test mode: use the provider test checkout. Test payments do not move real money or count as artist earnings.'
+            : 'You will complete payment securely on ' + providerName + '. Cash on delivery is unavailable.';
+        button.textContent = 'Continue to payment';
+    } else {
+        notice.textContent = providerName + ' is not configured. Contact the marketplace owner.';
+        button.disabled = true;
+    }
+    if (cart.length) button.disabled = !paymentAvailable;
+}
+
+checkoutForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!checkoutForm.reportValidity()) return;
+    if (!cart.length) { alert('Your cart is empty.'); return; }
+    const form = new FormData(checkoutForm);
+    const button = document.getElementById('checkout-button');
+    button.disabled = true;
+    try {
+        const order = await Api.request('/orders', {
+            method:'POST',
+            body:JSON.stringify({
+                shippingName:form.get('shippingName'),
+                address:form.get('address'),
+                city:form.get('city'),
+                postalCode:form.get('postalCode'),
+                paymentMethod:form.get('paymentMethod')
+            })
+        });
+        location.assign(order.checkoutUrl);
+    } catch (error) {
+        alert(error.message);
+        button.disabled = false;
+    }
+});
+
+Api.requireRole('collector').then((user) => {
+    if (!user) return;
+    document.getElementById('shipping-name').value = user.name || '';
+    loadCart().catch((error) => alert(error.message));
+    loadPaymentConfig().catch((error) => {
+        document.getElementById('payment-mode-notice').textContent = error.message;
+        document.getElementById('checkout-button').disabled = true;
+    });
+    handlePaymentReturn().catch((error) => {
+        const message = document.getElementById('payment-message');
+        message.textContent = error.message;
+        message.hidden = false;
+    });
+}).catch((error) => alert(error.message));
+
+async function handlePaymentReturn() {
+    const query = new URLSearchParams(location.search);
+    const reference = query.get('reference');
+    const action = query.get('xendit') || query.get('paymongo');
+    if (!reference || !action) return;
+    const message = document.getElementById('payment-message');
+    if (action === 'demo') {
+        const result = await Api.request('/orders/payments/' + encodeURIComponent(reference));
+        if (result.paymentStatus === 'demo_paid') {
+            message.textContent = 'Demo checkout completed for order #' + result.id + '. No money was charged and this is not a real sale.';
+        } else if (result.paymentStatus === 'cancelled') {
+            await loadCart();
+            message.textContent = 'Demo checkout canceled. Your items are back in your cart.';
+        } else {
+            message.textContent = 'This order is only a demo. Finish or cancel the simulation from the demo checkout page.';
+        }
+    } else if (action === 'success') {
+        const result = await Api.request('/orders/payments/' + encodeURIComponent(reference));
+        message.textContent = result.paymentStatus === 'test_paid'
+            ? 'Test payment confirmed for order #' + result.id + '. No real money was moved and this is not artist earnings.'
+            : result.paymentStatus === 'test_pending'
+                ? 'Test payment is still processing. Refresh this page in a moment to check again.'
+                : result.paymentStatus === 'paid'
+                    ? 'Payment confirmed for order #' + result.id + '. You can track it in your collector account.'
+                    : result.paymentStatus === 'cancelled'
+                        ? 'This checkout expired before payment was confirmed. Its items were returned to your cart.'
+                        : 'Payment is still processing. Refresh this page in a moment to check again.';
+        if (result.paymentStatus === 'cancelled') await loadCart();
+    } else if (action === 'cancel') {
+        const result = await Api.request('/orders/payments/' + encodeURIComponent(reference) + '/cancel', { method:'POST' });
+        if (result.paymentStatus === 'paid') {
+            message.textContent = 'Payment was confirmed for order #' + result.id + '. You can track it in your collector account.';
+        } else if (result.paymentStatus === 'test_paid') {
+            message.textContent = 'The test payment was already completed. No real money was moved and this is not artist earnings.';
+        } else if (result.paymentStatus === 'test_pending') {
+            message.textContent = 'The test payment is still processing. Refresh to check its status.';
+        } else if (result.paymentStatus === 'demo_paid') {
+            message.textContent = 'This demo order was already completed. No money was charged and this is not a real sale.';
+        } else {
+            await loadCart();
+            message.textContent = result.demo
+                ? 'Demo checkout canceled. Your items are back in your cart; no payment was taken.'
+                : 'Payment was not completed. The order was canceled and its items were returned to your cart.';
+        }
+    } else {
+        return;
+    }
+    message.hidden = false;
+}
+</script>
+</body>
+</html>

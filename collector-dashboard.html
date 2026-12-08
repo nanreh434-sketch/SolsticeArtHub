@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Collector Dashboard - Solstice Art Hub</title>
+    <link rel="stylesheet" href="css/style.css?v=artwork-upload-v1">
+</head>
+<body class="dashboard-body">
+<div class="dashboard-shell">
+    <aside class="dashboard-sidebar collector-dashboard-sidebar">
+        <a class="dashboard-brand" href="index.html">
+            <img src="assets/logo.png" alt="">
+            <span>SOLSTICE<br>ART HUB <small>· COLLECTOR</small></span>
+        </a>
+        <div class="dashboard-user">
+            <img id="collector-avatar" src="assets/logo.png" alt="">
+            <span><strong id="collector-sidebar-name">Collector</strong><small>Collector account</small></span>
+        </div>
+        <nav class="dashboard-nav" aria-label="Collector dashboard">
+            <button type="button" class="active" data-view="overview"><span>⌂</span>Overview</button>
+            <button type="button" data-view="discover"><span>⌕</span>Discover Art</button>
+            <button type="button" data-view="saved"><span>♡</span>Saved Works</button>
+            <button type="button" data-view="collected"><span>▧</span>My Collection</button>
+            <button type="button" data-view="following"><span>♧</span>Following</button>
+            <button type="button" data-view="profile"><span>◉</span>My Profile</button>
+        </nav>
+        <div class="dashboard-sidebar-bottom">
+            <a href="cart.html">View cart</a>
+            <a href="index.html">← Back to marketplace</a>
+        </div>
+    </aside>
+    <main class="dashboard-main">
+        <header class="dashboard-topbar">
+            <div><span class="dashboard-eyebrow">COLLECTOR WORKSPACE</span><h1 id="collector-dashboard-title">Your overview</h1></div>
+            <div class="dashboard-top-actions"><a href="cart.html">Cart</a><button type="button" id="sign-out">Sign out</button></div>
+        </header>
+        <div id="collector-dashboard-content" class="dashboard-content" aria-live="polite"></div>
+    </main>
+</div>
+<script src="js/api.js?v=formdata-upload-v1"></script>
+<script>
+const content = document.getElementById('collector-dashboard-content');
+const heading = document.getElementById('collector-dashboard-title');
+let collector;
+
+function node(tag, className, text) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+}
+
+function money(value) { return '₱' + Number(value).toLocaleString(); }
+
+function setActiveView(view, title) {
+    heading.textContent = title;
+    document.querySelectorAll('.dashboard-nav [data-view]').forEach((button) => {
+        button.classList.toggle('active', button.dataset.view === view);
+    });
+    content.replaceChildren();
+}
+
+function showEmpty(title, description, view) {
+    const empty = node('div', 'dashboard-empty');
+    empty.append(node('h2', '', title), node('p', '', description));
+    if (view) {
+        const button = node('button', 'dash-button', 'Discover artworks');
+        button.type = 'button';
+        button.dataset.open = view;
+        empty.appendChild(button);
+    }
+    content.appendChild(empty);
+}
+
+function createArtworkCard(work, options) {
+    const card = node('article', 'dash-artwork-card collector-artwork-card');
+    const link = node('a');
+    link.href = 'Product.html?id=' + work.id;
+    const image = node('img');
+    image.src = work.imageUrl;
+    image.alt = work.title;
+    link.appendChild(image);
+    const details = node('div', 'dash-artwork-info');
+    details.append(node('span', '', work.artistName || ''), node('h3', '', work.title));
+    const footer = node('div');
+    footer.appendChild(node('strong', '', money(work.price)));
+    if (options && options.saved) {
+        const remove = node('button', '', 'Remove saved');
+        remove.type = 'button';
+        remove.dataset.unsave = String(work.id);
+        footer.appendChild(remove);
+    } else if (options && options.allowSave) {
+        const alreadySaved = Boolean(work.alreadySaved);
+        const save = node('button', '', alreadySaved ? '♥ Saved' : '♡ Save');
+        save.type = 'button';
+        save.dataset[alreadySaved ? 'unsave' : 'save'] = String(work.id);
+        footer.appendChild(save);
+    }
+    details.appendChild(footer);
+    card.append(link, details);
+    return card;
+}
+
+function showArtworkGrid(works, options) {
+    if (!works.length) {
+        showEmpty(options && options.saved ? 'No saved works yet' : 'No artworks found', 'Explore the marketplace and discover your next favorite.', 'discover');
+        return;
+    }
+    const grid = node('div', 'dash-artwork-grid');
+    works.forEach((work) => grid.appendChild(createArtworkCard(work, options)));
+    content.appendChild(grid);
+}
+
+async function renderOverview() {
+    setActiveView('overview', 'Your overview');
+    const [saved, following, orders, artworks, cart] = await Promise.all([
+        Api.request('/collector/saved'),
+        Api.request('/collector/following'),
+        Api.request('/collector/orders'),
+        Api.request('/artworks'),
+        Api.request('/cart')
+    ]);
+    const welcome = node('div', 'dashboard-welcome');
+    const message = node('div');
+    message.append(node('p', '', 'YOUR PERSONAL GALLERY'), node('h2', '', 'Welcome back, ' + collector.name), node('span', '', 'Keep discovering independent artists and the stories behind their work.'));
+    const discover = node('button', 'dash-button', 'Discover artworks');
+    discover.type = 'button';
+    discover.dataset.open = 'discover';
+    welcome.append(message, discover);
+    content.appendChild(welcome);
+
+    const stats = node('div', 'dash-stat-grid');
+    [
+        ['Saved works', saved.length, 'saved'],
+        ['Orders', orders.length, 'collected'],
+        ['Artists following', following.length, 'following'],
+        ['Cart items', cart.items.length, null]
+    ].forEach(([label, count, view]) => {
+        const card = node('article');
+        card.append(node('span', '', label), node('strong', '', String(count)));
+        if (view) {
+            const button = node('button', '', 'View ' + label.toLowerCase() + ' →');
+            button.type = 'button';
+            button.dataset.open = view;
+            card.appendChild(button);
+        } else {
+            const link = node('a', '', 'Go to cart →');
+            link.href = 'cart.html';
+            card.appendChild(link);
+        }
+        stats.appendChild(card);
+    });
+    content.appendChild(stats);
+    content.appendChild(node('h2', 'dash-section-title', 'Recommended for you'));
+    showArtworkGrid(artworks.slice(0, 4), { allowSave:true });
+}
+
+async function renderDiscover() {
+    setActiveView('discover', 'Discover Art');
+    const [works, artists, saved] = await Promise.all([
+        Api.request('/artworks'),
+        Api.request('/artists'),
+        Api.request('/collector/saved')
+    ]);
+    const intro = node('div', 'dashboard-page-heading');
+    intro.appendChild(node('div'));
+    intro.firstChild.append(node('p', '', 'CURATED FOR YOU'), node('h2', '', 'Discover Art'), node('span', '', 'Explore original work from independent artists.'));
+    content.appendChild(intro);
+    const savedIds = new Set(saved.map((work) => work.id));
+    showArtworkGrid(works.map((work) => ({...work, alreadySaved:savedIds.has(work.id)})), { allowSave:true });
+    const artistSection = node('section', 'dash-panel discover-artists');
+    const panelHeading = node('div', 'dash-panel-heading');
+    panelHeading.appendChild(node('h2', '', 'Meet the artists'));
+    artistSection.appendChild(panelHeading);
+    const list = node('div', 'dash-artist-list');
+    artists.forEach((artist) => {
+        const link = node('a', 'dash-artist-card');
+        link.href = 'artist.html?id=' + artist.id;
+        const image = node('img');
+        image.src = artist.avatarUrl || 'assets/logo.png';
+        image.alt = artist.name;
+        link.append(image, node('strong', '', artist.name), node('small', '', artist.location || 'Artist on Solstice'));
+        list.appendChild(link);
+    });
+    artistSection.appendChild(list);
+    content.appendChild(artistSection);
+}
+
+async function renderSaved() {
+    setActiveView('saved', 'Saved Works');
+    const works = await Api.request('/collector/saved');
+    showArtworkGrid(works, { saved:true });
+}
+
+async function renderOrders() {
+    setActiveView('collected', 'My Collection');
+    const orders = await Api.request('/collector/orders');
+    if (!orders.length) {
+        showEmpty('Your collection is waiting', 'Orders you place will appear here with their fulfillment status.', 'discover');
+        return;
+    }
+    const grid = node('div', 'dash-artwork-grid');
+    orders.forEach((order) => {
+        const card = node('article', 'dash-artwork-card collector-artwork-card');
+        const link = node('a');
+        link.href = 'Product.html?id=' + order.artworkId;
+        const image = node('img');
+        image.src = order.imageUrl;
+        image.alt = order.artwork;
+        link.appendChild(image);
+        const details = node('div', 'dash-artwork-info');
+        details.append(node('span', '', 'Order #' + order.id + ' · ' + order.status), node('h3', '', order.artwork));
+        details.appendChild(node('p', '', order.quantity + ' × ' + money(order.price) + ' · ' + order.printSize));
+        const isDemo = order.paymentStatus.startsWith('demo_');
+        const isTest = order.paymentStatus.startsWith('test_');
+        details.appendChild(node('strong', '', isDemo ? 'Demo only — no payment taken' : isTest ? 'Test payment — no real money moved' : order.paymentStatus.replace('_', ' ')));
+        if (order.paymentMethod) details.appendChild(node('small', '', isDemo ? 'Simulated method: ' + order.paymentMethod.toUpperCase() : isTest ? 'Test method: ' + order.paymentMethod.toUpperCase() : 'Paid with ' + order.paymentMethod.toUpperCase()));
+        card.append(link, details);
+        grid.appendChild(card);
+    });
+    content.appendChild(grid);
+}
+
+async function renderFollowing() {
+    setActiveView('following', 'Following');
+    const artists = await Api.request('/collector/following');
+    if (!artists.length) {
+        showEmpty('You are not following any artists yet', 'Follow artists to keep up with their latest work.', 'discover');
+        return;
+    }
+    const list = node('div', 'dash-artist-list');
+    artists.forEach((artist) => {
+        const card = node('article', 'dash-artist-card');
+        const link = node('a');
+        link.href = 'artist.html?id=' + artist.id;
+        const image = node('img');
+        image.src = artist.avatarUrl || 'assets/logo.png';
+        image.alt = artist.name;
+        link.append(image, node('strong', '', artist.name), node('small', '', artist.location || 'Artist on Solstice'));
+        const unfollow = node('button', '', 'Unfollow');
+        unfollow.type = 'button';
+        unfollow.dataset.unfollow = String(artist.id);
+        card.append(link, unfollow);
+        list.appendChild(card);
+    });
+    content.appendChild(list);
+}
+
+function renderProfile() {
+    setActiveView('profile', 'My Profile');
+    const form = node('form', 'dash-panel collector-profile-form');
+    form.appendChild(node('div', 'dash-panel-heading'));
+    form.firstChild.appendChild(node('h2', '', 'Profile information'));
+    const nameLabel = node('label', '', 'Display name');
+    nameLabel.htmlFor = 'collector-name-input';
+    const nameInput = node('input');
+    nameInput.id = 'collector-name-input';
+    nameInput.name = 'name';
+    nameInput.maxLength = 100;
+    nameInput.required = true;
+    nameInput.value = collector.name;
+    const bioLabel = node('label', '', 'About you');
+    bioLabel.htmlFor = 'collector-about-input';
+    const bioInput = node('textarea');
+    bioInput.id = 'collector-about-input';
+    bioInput.name = 'bio';
+    bioInput.rows = 4;
+    bioInput.maxLength = 2000;
+    bioInput.value = collector.bio || '';
+    const locationLabel = node('label', '', 'Location');
+    locationLabel.htmlFor = 'collector-location-input';
+    const locationInput = node('input');
+    locationInput.id = 'collector-location-input';
+    locationInput.name = 'location';
+    locationInput.maxLength = 100;
+    locationInput.value = collector.location || '';
+    const submit = node('button', 'dash-button', 'Save profile');
+    submit.type = 'submit';
+    form.append(nameLabel, nameInput, bioLabel, bioInput, locationLabel, locationInput, submit);
+    content.appendChild(form);
+}
+
+const views = {
+    overview:renderOverview,
+    discover:renderDiscover,
+    saved:renderSaved,
+    collected:renderOrders,
+    following:renderFollowing,
+    profile:renderProfile
+};
+
+async function openView(view) {
+    try {
+        await (views[view] || views.overview)();
+    } catch (error) {
+        content.replaceChildren();
+        const message = node('div', 'dashboard-empty');
+        message.append(node('h2', '', 'Could not load this section'), node('p', '', error.message));
+        content.appendChild(message);
+    }
+}
+
+document.querySelector('.dashboard-nav').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-view]');
+    if (button) openView(button.dataset.view);
+});
+content.addEventListener('click', async (event) => {
+    const open = event.target.closest('[data-open]');
+    if (open) { openView(open.dataset.open); return; }
+    const save = event.target.closest('[data-save]');
+    if (save) {
+        try { await Api.request('/collector/saved/' + save.dataset.save, { method:'POST' }); await openView('discover'); }
+        catch (error) { alert(error.message); }
+        return;
+    }
+    const unsave = event.target.closest('[data-unsave]');
+    if (unsave) {
+        try { await Api.request('/collector/saved/' + unsave.dataset.unsave, { method:'DELETE' }); await openView('saved'); }
+        catch (error) { alert(error.message); }
+        return;
+    }
+    const unfollow = event.target.closest('[data-unfollow]');
+    if (unfollow) {
+        try { await Api.request('/collector/following/' + unfollow.dataset.unfollow, { method:'DELETE' }); await openView('following'); }
+        catch (error) { alert(error.message); }
+    }
+});
+content.addEventListener('submit', async (event) => {
+    if (event.target.id !== 'collector-profile-form' && !event.target.matches('.collector-profile-form')) return;
+    event.preventDefault();
+    const form = event.target;
+    const data = new FormData(form);
+    try {
+        await Api.request('/collector/profile', {
+            method:'PUT',
+            body:JSON.stringify({ name:data.get('name'), bio:data.get('bio'), location:data.get('location') })
+        });
+        collector = await Api.currentUser();
+        document.getElementById('collector-sidebar-name').textContent = collector.name;
+        alert('Profile saved.');
+    } catch (error) { alert(error.message); }
+});
+document.getElementById('sign-out').addEventListener('click', async () => {
+    try { await Api.signOut(); } catch (error) { alert(error.message); }
+    location.href = 'index.html';
+});
+
+Api.requireRole('collector').then((user) => {
+    if (!user) return;
+    collector = user;
+    document.getElementById('collector-sidebar-name').textContent = user.name;
+    document.getElementById('collector-avatar').src = user.avatarUrl || 'assets/logo.png';
+    openView(new URLSearchParams(location.search).get('view') || 'overview');
+}).catch((error) => {
+    content.replaceChildren(node('p', 'dashboard-empty', error.message));
+});
+</script>
+</body>
+</html>

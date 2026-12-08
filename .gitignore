@@ -1,0 +1,9 @@
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.db
+data/
+*.log
+appsettings.Development.json

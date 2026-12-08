@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artist Profile - Solstice Art Hub</title>
+    <link rel="stylesheet" href="css/style.css?v=artwork-upload-v1">
+</head>
+<body>
+<header>
+    <a class="logo" href="index.html"><img src="assets/logo.png" alt=""><span>SOLSTICE<br>ART HUB</span></a>
+    <nav><a href="index.html#featured">Explore</a><a href="index.html#artists">Artists</a><a href="index.html#how-works">About</a><a href="index.html#footer">Contact</a></nav>
+    <div class="user-menu"><a class="cart-emoji" href="cart.html">Cart</a><button type="button" id="header-saved">Saved</button><button type="button" data-account-login onclick="window.location.href='Login.html'">Artist Login</button></div>
+</header>
+
+<main class="profile-page">
+    <section class="profile-hero">
+        <div class="profile-cover"></div>
+        <div class="profile-summary">
+            <img id="profile-avatar" class="profile-avatar" src="assets/Image 2.jpg" alt="">
+            <div class="profile-name">
+                <p id="profile-kicker">Verified artist</p>
+                <h1 id="profile-name">Lovely Santos</h1>
+                <span id="profile-location">Cebu, Philippines</span>
+            </div>
+            <button class="primary follow-button" id="follow-button" type="button">Follow</button>
+            <a class="secondary follow-button" id="edit-profile-button" href="artist-dashboard.html?view=profile" hidden>Edit Profile</a>
+        </div>
+    </section>
+
+    <section class="profile-content">
+        <aside class="profile-about">
+            <h2>About</h2>
+            <p id="profile-bio">Seascape and nature photographer creating warm coastal studies.</p>
+            <div class="profile-stats">
+                <div><strong id="artwork-count">12</strong><span>Artworks</span></div>
+                <div><strong id="follower-count">0</strong><span>Followers</span></div>
+                <div><strong id="sold-count">0</strong><span>Sold</span></div>
+            </div>
+            <details class="commission-request">
+                <summary>Request a commission</summary>
+                <form id="commission-request-form">
+                    <label for="commission-title">What would you like?</label>
+                    <input id="commission-title" name="title" type="text" maxlength="150" required>
+                    <label for="commission-details">Brief</label>
+                    <textarea id="commission-details" name="details" maxlength="3000" rows="4" required></textarea>
+                    <label for="commission-budget">Budget (₱)</label>
+                    <input id="commission-budget" name="budget" type="number" min="1" max="1000000" step="0.01" required>
+                    <label for="commission-due">Requested due date</label>
+                    <input id="commission-due" name="dueDate" type="date" required>
+                    <button class="primary" type="submit">Send request</button>
+                </form>
+            </details>
+        </aside>
+
+        <div class="profile-gallery">
+            <div class="profile-tabs" role="tablist" aria-label="Artist profile">
+                <button class="active" id="artist-tab-works" type="button" role="tab" aria-selected="true" data-tab="works">Works</button>
+                <button id="artist-tab-collections" type="button" role="tab" aria-selected="false" data-tab="collections">Collections</button>
+                <button id="artist-tab-about" type="button" role="tab" aria-selected="false" data-tab="about">About</button>
+            </div>
+            <div id="artist-tab-content" class="profile-tab-content" role="tabpanel"></div>
+        </div>
+    </section>
+</main>
+
+<script src="js/api.js?v=formdata-upload-v1"></script>
+<script>
+const artistId = Number(new URLSearchParams(location.search).get('id') || 1);
+let profileData;
+let profileWorks = [];
+let selectedTab = 'works';
+let isFollowing = false;
+const tabContent = document.getElementById('artist-tab-content');
+
+function renderProfileWorks(works) {
+    tabContent.replaceChildren();
+    const grid = document.createElement('div');
+    grid.className = 'profile-art-grid';
+    works.forEach((work) => {
+        const card = document.createElement('a');
+        card.className = 'profile-art-card';
+        card.href = 'Product.html?id=' + work.id;
+        const image = document.createElement('img');
+        image.src = work.imageUrl;
+        image.alt = work.title;
+        const info = document.createElement('div');
+        const heading = document.createElement('h3');
+        heading.textContent = work.title;
+        const price = document.createElement('strong');
+        price.textContent = '₱' + Number(work.price).toLocaleString();
+        info.append(heading, price);
+        card.append(image, info);
+        grid.appendChild(card);
+    });
+    tabContent.appendChild(grid);
+}
+
+function renderProfileTab(tab) {
+    selectedTab = tab;
+    document.querySelectorAll('.profile-tabs [role="tab"]').forEach((button) => {
+        const active = button.dataset.tab === tab;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-selected', String(active));
+    });
+    if (tab === 'works') renderProfileWorks(profileWorks);
+    else if (tab === 'collections') {
+        tabContent.replaceChildren();
+        const message = document.createElement('div');
+        message.className = 'dashboard-empty';
+        const heading = document.createElement('h2');
+        heading.textContent = 'No public collections yet';
+        const description = document.createElement('p');
+        description.textContent = 'This artist has not published any collections yet.';
+        message.append(heading, description);
+        tabContent.appendChild(message);
+    } else {
+        tabContent.replaceChildren();
+        const about = document.createElement('section');
+        about.className = 'profile-about-details';
+        const heading = document.createElement('h2');
+        heading.textContent = 'Artist story';
+        const bio = document.createElement('p');
+        bio.textContent = profileData.artist.bio || 'This artist has not added a bio yet.';
+        const location = document.createElement('p');
+        location.textContent = 'Based in ' + (profileData.artist.location || 'the Philippines');
+        about.append(heading, bio, location);
+        tabContent.appendChild(about);
+    }
+}
+
+async function loadArtistProfile() {
+    profileData = await Api.request('/artists/' + artistId);
+    profileWorks = profileData.artworks;
+    const artist = profileData.artist;
+    document.title = artist.name + ' - Solstice Art Hub';
+    document.getElementById('profile-name').textContent = artist.name;
+    document.getElementById('profile-location').textContent = artist.location || 'Philippines';
+    document.getElementById('profile-avatar').src = artist.avatarUrl || 'assets/logo.png';
+    document.getElementById('profile-bio').textContent = artist.bio || 'This artist has not added a bio yet.';
+    document.getElementById('artwork-count').textContent = String(profileWorks.length);
+    document.getElementById('follower-count').textContent = String(profileData.followerCount);
+    document.getElementById('sold-count').textContent = String(profileData.soldCount);
+    document.getElementById('profile-kicker').textContent = 'Artist on Solstice';
+    renderProfileTab(selectedTab);
+    const user = await Api.currentUser();
+    if (user && user.role === 'artist') {
+        document.getElementById('follow-button').hidden = true;
+        if (user.id === artist.id) document.getElementById('edit-profile-button').hidden = false;
+    } else if (user && user.role === 'collector') {
+        const following = await Api.request('/collector/following');
+        isFollowing = following.some((item) => item.id === artist.id);
+        updateFollowButton();
+    }
+}
+
+function updateFollowButton() {
+    const button = document.getElementById('follow-button');
+    button.classList.toggle('following', isFollowing);
+    button.textContent = isFollowing ? 'Following ✓' : 'Follow';
+}
+
+document.querySelectorAll('.profile-tabs [role="tab"]').forEach((button) => {
+    button.addEventListener('click', (event) => {
+        event.stopImmediatePropagation();
+        renderProfileTab(button.dataset.tab);
+    }, true);
+});
+document.getElementById('follow-button').addEventListener('click', async (event) => {
+    event.stopImmediatePropagation();
+    try {
+        const user = await Api.currentUser();
+        if (!user || user.role !== 'collector') {
+            location.href = 'Login.html?role=collector';
+            return;
+        }
+        await Api.request('/collector/following/' + artistId, { method:isFollowing ? 'DELETE' : 'POST' });
+        isFollowing = !isFollowing;
+        updateFollowButton();
+    } catch (error) { alert(error.message); }
+}, true);
+document.getElementById('header-saved').addEventListener('click', () => location.href = 'collector-dashboard.html');
+loadArtistProfile().catch((error) => {
+    document.getElementById('profile-name').textContent = 'Artist profile unavailable';
+    console.error('Could not load artist profile:', error);
+});
+const commissionForm=document.getElementById('commission-request-form');
+document.getElementById('commission-due').min=new Date().toISOString().slice(0,10);
+commissionForm.addEventListener('submit',async(event)=>{
+    event.preventDefault();
+    const user=await Api.currentUser();
+    if(!user||user.role!=='collector'){location.href='Login.html?role=collector&returnTo='+encodeURIComponent(location.pathname+location.search);return;}
+    const values=Object.fromEntries(new FormData(commissionForm).entries());
+    try{
+        await Api.request('/collector/commissions',{method:'POST',body:JSON.stringify({
+            artistId, title:values.title, details:values.details, budget:Number(values.budget),
+            dueDate:values.dueDate, referenceImage:null
+        })});
+        commissionForm.reset();
+        alert('Commission request sent. You can follow up from your collector dashboard.');
+    }catch(error){alert(error.message);}
+});
+</script>
+</body>
+</html>

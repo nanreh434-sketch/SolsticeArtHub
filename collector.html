@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Collector Profile - Solstice Art Hub</title>
+    <link rel="stylesheet" href="css/style.css?v=artwork-upload-v1">
+</head>
+<body>
+<header>
+    <a class="logo" href="index.html"><img src="assets/logo.png" alt=""><span>SOLSTICE<br>ART HUB</span></a>
+    <nav><a href="index.html#featured">Explore</a><a href="index.html#artists">Artists</a><a href="index.html#how-works">About</a><a href="index.html#footer">Contact</a></nav>
+    <div class="user-menu"><a class="cart-emoji" href="cart.html">Cart</a><a class="saved-button" href="collector-dashboard.html?view=saved">Saved</a><button type="button" id="sign-out">Sign out</button></div>
+</header>
+<main class="profile-page collector-page">
+    <section class="profile-hero">
+        <div class="profile-cover collector-cover"></div>
+        <div class="profile-summary">
+            <img id="collector-avatar" class="profile-avatar" src="assets/logo.png" alt="">
+            <div class="profile-name"><p>Collector</p><h1 id="collector-name">Collector profile</h1><span id="collector-location"></span></div>
+            <a class="secondary follow-button" href="collector-dashboard.html?view=profile">Edit Profile</a>
+        </div>
+    </section>
+    <section class="profile-content">
+        <aside class="profile-about">
+            <h2>Collection</h2>
+            <p id="collector-bio"></p>
+            <div class="profile-stats">
+                <div><strong id="collected-count">0</strong><span>Orders</span></div>
+                <div><strong id="saved-count">0</strong><span>Saved</span></div>
+                <div><strong id="following-count">0</strong><span>Following</span></div>
+            </div>
+        </aside>
+        <div class="profile-gallery">
+            <div class="profile-tabs" role="tablist" aria-label="Collector profile">
+                <button class="active" type="button" role="tab" aria-selected="true" data-tab="saved">Saved Works</button>
+                <button type="button" role="tab" aria-selected="false" data-tab="collected">Orders</button>
+                <button type="button" role="tab" aria-selected="false" data-tab="following">Following</button>
+            </div>
+            <div id="collector-tab-content" class="profile-tab-content" role="tabpanel"></div>
+        </div>
+    </section>
+</main>
+<script src="js/api.js?v=formdata-upload-v1"></script>
+<script>
+const tabContent = document.getElementById('collector-tab-content');
+let collectorData;
+let savedWorks = [];
+let orders = [];
+let following = [];
+function element(tag, className, text) {
+    const item = document.createElement(tag);
+    if (className) item.className = className;
+    if (text !== undefined) item.textContent = text;
+    return item;
+}
+function renderEmpty(title, description) {
+    tabContent.replaceChildren();
+    const empty = element('div','profile-empty-state');
+    empty.append(element('h2','',title),element('p','',description));
+    const link=element('a','primary','Explore artworks'); link.href='index.html#featured';
+    empty.appendChild(link); tabContent.appendChild(empty);
+}
+function renderTab(name) {
+    document.querySelectorAll('.profile-tabs [role="tab"]').forEach((tab)=>{
+        const selected=tab.dataset.tab===name;
+        tab.classList.toggle('active',selected); tab.setAttribute('aria-selected',String(selected));
+    });
+    tabContent.replaceChildren();
+    if(name==='saved'){
+        if(!savedWorks.length)return renderEmpty('No saved artworks yet','Tap the heart on an artwork to keep it in your collection.');
+        const grid=element('div','profile-art-grid');
+        savedWorks.forEach((work)=>{
+            const card=element('a','profile-art-card'); card.href='Product.html?id='+work.id;
+            const image=element('img'); image.src=work.imageUrl; image.alt=work.title;
+            const details=element('div'); details.append(element('h3','',work.title),element('strong','','₱'+Number(work.price).toLocaleString()));
+            card.append(image,details); grid.appendChild(card);
+        });
+        tabContent.appendChild(grid);
+    }else if(name==='collected'){
+        if(!orders.length)return renderEmpty('Your collection is waiting','Orders you place will appear here with their fulfillment status.');
+        const list=element('div','following-list');
+        orders.forEach((order)=>{
+            const row=element('a','following-artist'); row.href='Product.html?id='+order.artworkId;
+            const image=element('img'); image.src=order.imageUrl; image.alt=order.artwork;
+            const details=element('span'); details.append(element('strong','',order.artwork),element('small','','Order #'+order.id+' · '+order.status+' · '+order.paymentStatus.replace('_',' ')));
+            row.append(image,details); list.appendChild(row);
+        });
+        tabContent.appendChild(list);
+    }else{
+        if(!following.length)return renderEmpty('You are not following any artists yet','Visit artist profiles and follow the creators you love.');
+        const list=element('div','following-list');
+        following.forEach((artist)=>{
+            const row=element('a','following-artist'); row.href='artist.html?id='+artist.id;
+            const image=element('img'); image.src=artist.avatarUrl||'assets/logo.png'; image.alt=artist.name;
+            const details=element('span'); details.append(element('strong','',artist.name),element('small','',artist.location||'Artist on Solstice'));
+            row.append(image,details,element('span','following-check','Following ✓')); list.appendChild(row);
+        });
+        tabContent.appendChild(list);
+    }
+}
+document.querySelector('.profile-tabs').addEventListener('click',(event)=>{
+    const tab=event.target.closest('[data-tab]'); if(tab)renderTab(tab.dataset.tab);
+});
+document.getElementById('sign-out').addEventListener('click',async()=>{await Api.signOut();location.href='index.html';});
+async function loadProfile(){
+    const user=await Api.requireRole('collector'); if(!user)return;
+    collectorData=user;
+    [savedWorks,orders,following]=await Promise.all([
+        Api.request('/collector/saved'),Api.request('/collector/orders'),Api.request('/collector/following')
+    ]);
+    document.getElementById('collector-name').textContent=user.name;
+    document.getElementById('collector-location').textContent=user.location||'';
+    document.getElementById('collector-avatar').src=user.avatarUrl||'assets/logo.png';
+    document.getElementById('collector-avatar').alt=user.name;
+    document.getElementById('collector-bio').textContent=user.bio||'This collector has not added a bio yet.';
+    document.getElementById('saved-count').textContent=String(savedWorks.length);
+    document.getElementById('collected-count').textContent=String(new Set(orders.map((order)=>order.id)).size);
+    document.getElementById('following-count').textContent=String(following.length);
+    const initial=new URLSearchParams(location.search).get('tab');
+    renderTab(['saved','collected','following'].includes(initial)?initial:'saved');
+}
+loadProfile().catch((error)=>{tabContent.textContent=error.message;});
+</script>
+</body>
+</html>

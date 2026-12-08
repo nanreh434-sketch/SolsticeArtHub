@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solstice Art Hub</title>
+    <link rel="stylesheet" href="css/style.css?v=artwork-upload-v1">
+</head>
+<body>
+
+<header class="home-header">
+
+    <div class="logo">
+    <img src="assets/logo.png" alt="logo">
+    <span>SOLSTICE<br>ART HUB</span>
+    </div>
+
+    <nav>
+        <a href="#featured">Explore</a>
+        <a href="#artists">Artists</a>
+        <a href="#how-works">About</a>
+        <a href="#footer">Contact</a>
+    </nav>
+
+    <div class="user-menu">
+        <a class="cart-emoji" href="cart.html">🛒 Cart</a>
+        <a class="saved-button" id="saved-link" href="Login.html?role=collector">♡ Saved</a>
+        <button type="button" data-account-login onclick="window.location.href='Login.html'">
+    Artist Login
+        </button>
+    </div>
+
+</header>
+
+<section class="search-bar">
+
+    <input id="art-search" type="search" aria-label="Search artworks or artists" placeholder="Search artworks or artists">
+
+    <div class="filters">
+        <button type="button" data-filter="handmade" aria-pressed="false">Handmade</button>
+        <button type="button" data-filter="digital" aria-pressed="false">Digital</button>
+        <button type="button" data-filter="price" aria-pressed="false">Price</button>
+        <button type="button" data-filter="artist" aria-pressed="false">Artist</button>
+    </div>
+
+</section>
+
+<section class="hero">
+
+    <div class="hero-side">
+
+        <div class="thumb">
+            <img src="assets/Image 7.jpg" alt="">
+        </div>
+
+        <div class="thumb">
+            <img src="assets/Image 6.jpg" alt="">
+        </div>
+
+        <div class="thumb">
+            <img src="assets/Image 5.jpg" alt="">
+        </div>
+
+    </div>
+
+    <div class="hero-center">
+
+        <h3>GOLDEN HOUR EXHIBITION</h3>
+
+        <h1>
+            WHERE ART MEETS THE TWILIGHT CANVAS
+        </h1>
+
+        <p>
+            SHOP HANDMADE MASTERPIECES & DIGITAL CREATIONS
+        </p>
+
+        <div class="hero-buttons">
+
+            <button class="primary" onclick="document.querySelector('#featured').scrollIntoView({behavior:'smooth'})">
+                BROWSE MARKETPLACE
+            </button>
+
+            <button class="secondary" onclick="window.location.href='Login.html'">
+                SELL YOUR ART
+            </button>
+
+        </div>
+
+    </div>
+
+    <div class="hero-side">
+
+        <div class="thumb">
+            <img src="assets/Image 4.jpg" alt="">
+        </div>
+
+        <div class="thumb">
+            <img src="assets/Image 3.jpg" alt="">
+        </div>
+
+        <div class="thumb">
+            <img src="assets/Image 1.jpg" alt="">
+        </div>
+
+    </div>
+
+</section>
+
+<section class="featured" id="featured">
+
+    <div class="section-header">
+
+        <h2>Featured Collection</h2>
+
+        <div class="tabs">
+            <button class="active" type="button" aria-pressed="true">All</button>
+            <button type="button" aria-pressed="false">Physical</button>
+            <button type="button" aria-pressed="false">Digital</button>
+            <button type="button" aria-pressed="false">Trending</button>
+        </div>
+
+    </div>
+
+    <div class="featured-grid">
+
+        <div class="art-card" data-category="physical photography">
+
+            <div class="art-image">
+                <img src="assets/Image 7.jpg" alt="">
+            </div>
+
+            <div class="art-info">
+                <h3>Coastal Sunset</h3>
+                <p>Photography</p>
+                <h2>₱800</h2>
+            </div>
+
+        </div>
+
+        <div class="art-card" data-category="physical painting">
+
+            <div class="art-image">
+                <img src="assets/Image 6.jpg" alt="">
+            </div>
+
+            <div class="art-info">
+                <h3>Golden Horizon</h3>
+                <p>Painting</p>
+                <h2>₱800</h2>
+            </div>
+
+        </div>
+
+        <div class="art-card" data-category="digital">
+
+            <div class="art-image">
+                <img src="assets/Image 1.jpg" alt="">
+            </div>
+
+            <div class="art-info">
+                <h3>Colorful Soul</h3>
+                <p>Digital Art</p>
+                <h2>₱800</h2>
+            </div>
+
+        </div>
+
+    </div>
+    <div class="view-all">
+    <button onclick="goToProduct()">
+        VIEW ALL ARTWORKS
+    </button>
+</div>
+
+</section>
+
+<section class="categories">
+
+    <h2>Browse by Category</h2>
+
+    <div class="category-grid">
+
+        <a class="category-card" href="index.html?category=Painting#featured">
+            <div class="cat-img">
+                <img src="assets/Image 5.jpg" alt="">
+            </div>
+            <p>Paintings</p>
+        </a>
+
+        <a class="category-card" href="index.html?category=Photography#featured">
+            <div class="cat-img">
+                <img src="assets/Image 4.jpg" alt="">
+            </div>
+            <p>Photography</p>
+        </a>
+
+        <a class="category-card" href="index.html?category=Digital%20Art#featured">
+            <div class="cat-img">
+                <img src="assets/Image 3.jpg" alt="">
+            </div>
+            <p>Digital Art</p>
+        </a>
+
+        <a class="category-card" href="index.html#featured">
+            <div class="cat-img">
+                <img src="assets/Image 2.jpg" alt="">
+            </div>
+            <p>Collections</p>
+        </a>
+
+    </div>
+
+</section>
+
+<section class="how-works" id="how-works">
+
+<h2>How It Works</h2>
+
+<div class="work-grid">
+
+    <div class="work-card">
+        <h3>01</h3>
+        <h4>Explore & Discover</h4>
+        <p>
+            Browse thousands of original artworks from independent artists around the world.
+        </p>
+    </div>
+
+    <div class="work-card">
+        <h3>02</h3>
+        <h4>Connect with Artists</h4>
+        <p>
+            Message artists directly, ask questions, request commissions and follow favorites.
+        </p>
+    </div>
+
+    <div class="work-card">
+        <h3>03</h3>
+        <h4>Collect & Own</h4>
+        <p>
+            Purchase originals or digital downloads with secure checkout and ownership proof.
+        </p>
+    </div>
+
+    <div class="work-card">
+        <h3>04</h3>
+        <h4>Sell Your Art</h4>
+        <p>
+            Register as an artist and reach collectors from around the globe through Solstice.
+        </p>
+    </div>
+
+</div>
+
+</section>
+
+<section class="artists" id="artists">
+
+<h2>Featured Artists</h2>
+
+<div class="artist-grid">
+
+    <a class="artist-card" href="artist.html?id=lovely">
+        <img src="assets/Image 2.jpg">
+        <h3>Lovely</h3>
+        <p>Photography</p>
+    </a>
+
+    <a class="artist-card" href="artist.html?id=leonid">
+        <img src="assets/Image 6.jpg">
+        <h3>Leonid</h3>
+        <p>Painting</p>
+    </a>
+
+    <a class="artist-card" href="artist.html?id=tesparg">
+        <img src="assets/Image 7.jpg">
+        <h3>Tesparg</h3>
+        <p>Digital Art</p>
+    </a>
+
+    <a class="artist-card" href="artist.html?id=ayala">
+        <img src="assets/Image 4.jpg">
+        <h3>Ayala Museum Collection</h3>
+        <p>Archaeological</p>
+    </a>
+
+</div>
+
+</section>
+
+<section class="newsletter">
+
+    <h2>Stay in the Golden Light</h2>
+
+    <div class="newsletter-box">
+
+        <input type="email" placeholder="Enter email address" required>
+
+        <button>
+            Subscribe
+        </button>
+
+    </div>
+
+</section>
+
+<footer id="footer">
+
+    <div class="footer-grid">
+
+        <div>
+            <h4>Marketplace</h4>
+            <p><a href="#featured">Browse Art</a></p>
+            <p><a href="index.html?category=Painting#featured">Paintings</a></p>
+            <p><a href="index.html?category=Photography#featured">Photography</a></p>
+            <p><a href="index.html?category=Digital%20Art#featured">Digital Art</a></p>
+        </div>
+
+        <div>
+            <h4>Artists</h4>
+            <p><a href="Login.html?role=artist">Artist Login</a></p>
+            <p><a href="#artists">Portfolio</a></p>
+            <p><a href="Login.html?role=artist">Sell Art</a></p>
+        </div>
+
+        <div>
+            <h4>Collectors</h4>
+            <p><a href="collector-dashboard.html">Collections</a></p>
+            <p><a href="collector-dashboard.html?view=saved">Saved Works</a></p>
+            <p><a href="collector-dashboard.html?view=collected">Order tracking</a></p>
+        </div>
+
+        <div>
+            <h4>Company</h4>
+            <p>About Us</p>
+            <p>Contact</p>
+            <p>Support</p>
+        </div>
+
+    </div>
+
+</footer>
+<script src="js/api.js?v=formdata-upload-v1"></script>
+<script>
+function goToLogin() {
+    window.location.href = "Login.html";
+}
+function goToHome() {
+    window.location.href = "index.html";
+}
+
+function goToProduct() {
+    document.getElementById('featured').scrollIntoView({ behavior:'smooth' });
+}
+
+let marketplaceItems = [];
+let artistItems = null;
+const requestedCategory = new URLSearchParams(location.search).get('category');
+let currentFilter = requestedCategory ? 'category:' + requestedCategory.toLowerCase() : 'all';
+let currentSort = '';
+let currentSearch = '';
+let searchTimer;
+let artworkRequestVersion = 0;
+
+function updateBrowseControls() {
+    document.querySelectorAll('.tabs button').forEach((button) => {
+        const selected = button.textContent.trim().toLowerCase() === currentFilter;
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+    });
+
+    document.querySelectorAll('.filters button').forEach((button) => {
+        const filter = button.dataset.filter;
+        const selected =
+            (filter === 'handmade' && currentFilter === 'physical') ||
+            (filter === 'digital' && currentFilter === 'digital') ||
+            (filter === 'price' && Boolean(currentSort));
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+
+        if (filter === 'price') {
+            button.setAttribute(
+                'aria-label',
+                currentSort === 'price-asc'
+                    ? 'Sort by price, lowest first'
+                    : currentSort === 'price-desc'
+                        ? 'Sort by price, highest first'
+                        : 'Sort artworks by price'
+            );
+        }
+    });
+}
+
+function makeArtworkCard(work) {
+    const card = document.createElement('a');
+    card.className = 'art-card';
+    card.href = 'Product.html?id=' + encodeURIComponent(work.id);
+    card.dataset.category = work.category.toLowerCase();
+    const imageBox = document.createElement('div');
+    imageBox.className = 'art-image';
+    const image = document.createElement('img');
+    image.src = work.imageUrl;
+    image.alt = work.title;
+    imageBox.appendChild(image);
+    const details = document.createElement('div');
+    details.className = 'art-info';
+    const title = document.createElement('h3');
+    title.textContent = work.title;
+    const category = document.createElement('p');
+    category.textContent = work.category + ' · ' + work.artistName;
+    const price = document.createElement('h2');
+    price.textContent = '₱' + Number(work.price).toLocaleString();
+    details.append(title, category, price);
+    card.append(imageBox, details);
+    return card;
+}
+
+function renderArtworks(items) {
+    marketplaceItems = items;
+    const visible = items.filter((work) => {
+        if (currentFilter === 'physical') return work.category.toLowerCase() !== 'digital art';
+        if (currentFilter === 'digital') return work.category.toLowerCase() === 'digital art';
+        if (currentFilter === 'trending') return items.indexOf(work) < 3;
+        if (currentFilter.startsWith('category:')) return work.category.toLowerCase() === currentFilter.slice(9);
+        return true;
+    });
+    const grid = document.querySelector('.featured-grid');
+    grid.replaceChildren();
+    visible.forEach((work) => grid.appendChild(makeArtworkCard(work)));
+    if (!visible.length) {
+        const message = document.createElement('p');
+        message.className = 'marketplace-empty';
+        message.setAttribute('role', 'status');
+        message.textContent = 'No artworks match those filters yet.';
+        grid.appendChild(message);
+    }
+}
+
+function showMarketplaceError(grid, resource) {
+    const message = document.createElement('p');
+    message.className = 'marketplace-empty marketplace-error';
+    message.setAttribute('role', 'alert');
+    if (location.protocol === 'file:') {
+        message.append('This page was opened as a local file and cannot connect to the SQL database. Run start-app.bat, then open ');
+        const link = document.createElement('a');
+        link.href = 'http://127.0.0.1:5080/index.html';
+        link.textContent = 'the marketplace server';
+        message.append(link, '.');
+    } else {
+        message.textContent = 'Could not load ' + resource + ' right now. Check the server and try again.';
+    }
+    grid.replaceChildren(message);
+}
+
+async function loadArtworks() {
+    const requestVersion = ++artworkRequestVersion;
+    const query = new URLSearchParams();
+    if (currentSearch) query.set('search', currentSearch);
+    if (currentSort) query.set('sort', currentSort);
+    try {
+        const items = await Api.request('/artworks?' + query.toString());
+        if (requestVersion === artworkRequestVersion) renderArtworks(items);
+    } catch (error) {
+        if (requestVersion === artworkRequestVersion) showMarketplaceError(document.querySelector('.featured-grid'), 'artworks');
+        throw error;
+    }
+}
+
+async function loadArtistCards() {
+    const grid = document.querySelector('.artist-grid');
+    try {
+        artistItems = await Api.request('/artists');
+        renderArtistCards();
+    } catch (error) {
+        showMarketplaceError(grid, 'artists');
+        throw error;
+    }
+}
+
+function renderArtistCards() {
+    const grid = document.querySelector('.artist-grid');
+    if (!artistItems) return;
+    const query = currentSearch.toLowerCase();
+    const visible = artistItems.filter((artist) => artist.name.toLowerCase().includes(query));
+    grid.replaceChildren();
+    if (!visible.length) {
+        const message = document.createElement('p');
+        message.className = 'marketplace-empty';
+        message.setAttribute('role', 'status');
+        message.textContent = query ? 'No artists match this search.' : 'No artists are available right now.';
+        grid.appendChild(message);
+        return;
+    }
+    visible.forEach((artist) => {
+        const card = document.createElement('a');
+        card.className = 'artist-card';
+        card.href = 'artist.html?id=' + artist.id;
+        card.innerHTML = '<img alt=""><h3></h3><p></p>';
+        card.querySelector('img').src = artist.avatarUrl || 'assets/logo.png';
+        card.querySelector('img').alt = artist.name;
+        card.querySelector('h3').textContent = artist.name;
+        card.querySelector('p').textContent = artist.artworkCount + ' artworks';
+        grid.appendChild(card);
+    });
+}
+
+updateBrowseControls();
+
+document.querySelectorAll('.tabs button').forEach((button) => {
+    button.addEventListener('click', () => {
+        currentFilter = button.textContent.trim().toLowerCase();
+        if (currentFilter === 'all' || currentFilter === 'trending') {
+            currentSort = '';
+        }
+        updateBrowseControls();
+        if (currentFilter === 'all' || currentFilter === 'trending') loadArtworks().catch((error) => console.error(error));
+        renderArtworks(marketplaceItems);
+    });
+});
+
+document.getElementById('art-search').addEventListener('input', (event) => {
+    currentSearch = event.target.value.trim();
+    renderArtistCards();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadArtworks().catch((error) => console.error(error)), 250);
+});
+
+document.querySelectorAll('.filters button').forEach((button) => {
+    button.addEventListener('click', async () => {
+        const label = button.dataset.filter;
+        if (label === 'handmade') {
+            currentFilter = currentFilter === 'physical' ? 'all' : 'physical';
+            updateBrowseControls();
+            renderArtworks(marketplaceItems);
+        } else if (label === 'digital') {
+            currentFilter = currentFilter === 'digital' ? 'all' : 'digital';
+            updateBrowseControls();
+            renderArtworks(marketplaceItems);
+        } else if (label === 'price') {
+            currentSort = button.dataset.sort === 'price-asc' ? 'price-desc' : 'price-asc';
+            button.dataset.sort = currentSort;
+            updateBrowseControls();
+            await loadArtworks().catch((error) => console.error(error));
+        } else if (label === 'artist') {
+            const name = prompt('Search by artist name:');
+            if (name && name.trim()) {
+                currentSearch = name.trim();
+                document.getElementById('art-search').value = currentSearch;
+                renderArtistCards();
+                await loadArtworks().catch((error) => console.error(error));
+            }
+        }
+    });
+});
+
+document.querySelector('.newsletter-box button').addEventListener('click', async () => {
+    const email = document.querySelector('.newsletter-box input');
+    if (!email.checkValidity()) { email.reportValidity(); return; }
+    try {
+        await Api.request('/newsletter', { method:'POST', body:JSON.stringify({ email:email.value.trim() }) });
+        alert('Thanks for subscribing!');
+        email.value = '';
+    } catch (error) {
+        alert(error.message);
+    }
+});
+
+Api.currentUser().then((user) => {
+    if (user && user.role === 'collector') {
+        const savedLink = document.getElementById('saved-link');
+        savedLink.href = 'collector-dashboard.html';
+    }
+}).catch((error) => console.error(error));
+Promise.all([loadArtworks(), loadArtistCards()]).catch((error) => console.error('Marketplace could not load:', error));
+</script>
+</body>
+</html>

@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Solstice Art Hub</title>
+    <link rel="stylesheet" href="css/login.css?v=homepage-theme-v1">
+</head>
+<body>
+<header class="login-header">
+
+    <a href="index.html" class="login-logo-container">
+
+    <img src="assets/logo.png" alt="Logo">
+
+    <div class="logo-text">
+        <span>SOLSTICE</span>
+        <span>ART HUB</span>
+    </div>
+
+    </a>
+
+    <nav class="login-nav">
+        <a href="index.html">Explore</a>
+        <a href="#">Artists</a>
+        <a href="#">About</a>
+        <a href="#">Contact</a>
+    </nav>
+
+    <div class="header-actions">
+
+        <a href="cart.html">🛒 Cart</a>
+        <a href="index.html#artists">♡ Saved</a>
+
+        <button class="header-login-btn" type="button" data-account-login>
+            Artist Login
+        </button>
+
+    </div>
+
+</header>
+
+<div class="login-container">
+    <canvas id="login-canvas" class="login-canvas" aria-hidden="true"></canvas>
+    <button class="lamp-switch" type="button" aria-label="Turn on the gallery lamp to show sign in" aria-pressed="false">
+        <span class="visually-hidden">Turn on the gallery lamp to show sign in</span>
+    </button>
+    <span class="lamp-hint" aria-hidden="true">Turn on the lamp to sign in</span>
+
+    <div class="left-panel">
+        <h3 class="welcome-text">
+        WELCOME TO THE SUNSET GALLERY
+        </h3>
+        <h1>
+        A SECURE PORTAL FOR
+        ARTISTS AND COLLECTORS
+        </h1>
+
+        <div class="preview-images">
+
+            <img src="assets/Image 7.jpg">
+            <img src="assets/Image 6.jpg">
+            <img src="assets/Image 5.jpg">
+
+        </div>
+
+    </div>
+
+    <div class="right-panel" aria-hidden="true">
+        <p class="auth-eyebrow">SOLSTICE ART HUB</p>
+        <h2 id="login-title">Welcome back</h2>
+        <p class="auth-subtitle">Sign in to continue to your gallery.</p>
+
+        <div class="password-bear" aria-hidden="true">
+            <svg viewBox="0 0 150 100" role="presentation">
+                <circle class="bear-ear" cx="47" cy="29" r="15"></circle>
+                <circle class="bear-ear-inner" cx="47" cy="29" r="8"></circle>
+                <circle class="bear-ear" cx="103" cy="29" r="15"></circle>
+                <circle class="bear-ear-inner" cx="103" cy="29" r="8"></circle>
+                <path class="bear-head" d="M34 53c0-23 17-39 41-39s41 16 41 39-17 36-41 36-41-13-41-36Z"></path>
+                <g class="bear-eyes">
+                    <ellipse class="bear-eye" cx="62" cy="48" rx="5" ry="6"></ellipse>
+                    <ellipse class="bear-eye" cx="88" cy="48" rx="5" ry="6"></ellipse>
+                    <circle class="bear-pupil" cx="63" cy="48" r="2.5"></circle>
+                    <circle class="bear-pupil" cx="89" cy="48" r="2.5"></circle>
+                    <circle class="bear-eye-glint" cx="64" cy="47" r="1"></circle>
+                    <circle class="bear-eye-glint" cx="90" cy="47" r="1"></circle>
+                </g>
+                <ellipse class="bear-muzzle" cx="75" cy="65" rx="17" ry="12"></ellipse>
+                <path class="bear-nose" d="M69 61q6-5 12 0l-2 5q-4 3-8 0Z"></path>
+                <path class="bear-mouth" d="M75 66v4m0 0q-4 4-7 0m7 0q4 4 7 0"></path>
+                <g class="bear-paw bear-paw-left">
+                    <ellipse class="bear-paw-fur" cx="62" cy="77" rx="12" ry="10"></ellipse>
+                    <ellipse class="bear-paw-pad" cx="62" cy="78" rx="5" ry="4"></ellipse>
+                    <circle class="bear-paw-toe" cx="56" cy="70" r="2"></circle>
+                    <circle class="bear-paw-toe" cx="62" cy="68" r="2"></circle>
+                    <circle class="bear-paw-toe" cx="68" cy="70" r="2"></circle>
+                </g>
+                <g class="bear-paw bear-paw-right">
+                    <ellipse class="bear-paw-fur" cx="88" cy="77" rx="12" ry="10"></ellipse>
+                    <ellipse class="bear-paw-pad" cx="88" cy="78" rx="5" ry="4"></ellipse>
+                    <circle class="bear-paw-toe" cx="82" cy="70" r="2"></circle>
+                    <circle class="bear-paw-toe" cx="88" cy="68" r="2"></circle>
+                    <circle class="bear-paw-toe" cx="94" cy="70" r="2"></circle>
+                </g>
+            </svg>
+        </div>
+
+        <div id="auth-error" class="auth-error" role="alert" hidden></div>
+
+        <div id="register-name-field" hidden>
+            <label for="register-name">Display Name</label>
+            <input id="register-name" type="text" autocomplete="name" maxlength="100">
+        </div>
+
+        <label for="login-email">Email Address</label>
+        <input id="login-email" type="email" autocomplete="email" required>
+
+        <label for="login-password">Password</label>
+        <div class="password-input-wrap">
+            <button class="password-visibility-toggle" id="toggle-password-visibility" type="button" aria-label="Show password" aria-pressed="false" aria-controls="login-password">
+                <svg class="password-eye-icon password-eye-show" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"></path>
+                    <circle cx="12" cy="12" r="2.7"></circle>
+                </svg>
+                <svg class="password-eye-icon password-eye-hide" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 3l18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.1 0 9.5 6 9.5 6a15 15 0 0 1-3.2 3.7M6.2 6.3C3.8 7.8 2.5 12 2.5 12s3.4 6 9.5 6c1 0 1.9-.2 2.8-.5"></path>
+                    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path>
+                </svg>
+            </button>
+            <input id="login-password" type="password" autocomplete="current-password" required>
+        </div>
+
+        <button class="login-btn" type="button" id="artist-login" data-role="artist">
+            ARTIST LOG IN
+        </button>
+
+        <button class="login-btn" type="button" id="collector-login" data-role="collector">
+            COLLECTOR LOG IN
+        </button>
+
+        <p class="or-text">
+            Or create new account
+        </p>
+
+        <div class="register-buttons">
+
+            <button type="button" data-register-role="artist">
+                REGISTER AS ARTIST
+            </button>
+
+            <button type="button" data-register-role="collector">
+                REGISTER AS COLLECTOR
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+<script src="js/api.js?v=formdata-upload-v1"></script>
+<script>
+let registeringRole = null;
+const authError = document.getElementById('auth-error');
+const passwordInput = document.getElementById('login-password');
+const passwordVisibilityToggle = document.getElementById('toggle-password-visibility');
+const passwordBear = document.querySelector('.password-bear');
+
+function updatePasswordBear() {
+    const hasPassword = passwordInput.value.length > 0;
+    const isRevealed = passwordInput.type === 'text';
+    passwordBear.classList.toggle('is-covering', hasPassword && !isRevealed);
+    passwordBear.classList.toggle('is-peeking', hasPassword && isRevealed);
+}
+
+passwordInput.addEventListener('input', updatePasswordBear);
+passwordVisibilityToggle.addEventListener('mousedown', (event) => event.preventDefault());
+passwordVisibilityToggle.addEventListener('click', () => {
+    const isRevealed = passwordInput.type === 'password';
+    passwordInput.type = isRevealed ? 'text' : 'password';
+    passwordVisibilityToggle.setAttribute('aria-pressed', String(isRevealed));
+    passwordVisibilityToggle.setAttribute('aria-label', isRevealed ? 'Hide password' : 'Show password');
+    updatePasswordBear();
+});
+
+function dashboardPath(role) {
+    return role === 'artist' ? 'artist-dashboard.html' : 'collector-dashboard.html';
+}
+
+function postAuthPath(role) {
+    const returnTo = new URLSearchParams(location.search).get('returnTo');
+    if (returnTo && /^\/(?:index\.html|Product\.html|Login\.html|cart\.html|artist\.html|collector\.html|artist-dashboard\.html|collector-dashboard\.html)(?:[?#].*)?$/i.test(returnTo)) {
+        return returnTo;
+    }
+    return dashboardPath(role);
+}
+
+async function submitLogin(role) {
+    const email = document.getElementById('login-email');
+    const password = document.getElementById('login-password');
+    if (!email.value || !email.checkValidity()) {
+        email.reportValidity();
+        return;
+    }
+    if (!password.value) {
+        password.reportValidity();
+        return;
+    }
+    authError.hidden = true;
+    try {
+        await Api.signIn(email.value.trim(), password.value, role);
+        window.location.href = postAuthPath(role);
+    } catch (error) {
+        Api.showError(authError, error);
+    }
+}
+
+document.querySelectorAll('[data-role]').forEach((button) => {
+    button.addEventListener('click', () => submitLogin(button.dataset.role));
+});
+
+document.querySelectorAll('[data-register-role]').forEach((button) => {
+    button.addEventListener('click', () => {
+        registeringRole = button.dataset.registerRole;
+        document.getElementById('register-name-field').hidden = false;
+        document.getElementById('register-name').required = true;
+        document.getElementById('login-password').autocomplete = 'new-password';
+        document.querySelectorAll('[data-role]').forEach((loginButton) => loginButton.hidden = true);
+        document.querySelector('.or-text').textContent = 'Create your ' + registeringRole + ' account';
+        document.querySelector('.register-buttons').innerHTML = '<button type="button" id="create-account">CREATE ACCOUNT</button><button type="button" id="back-to-login">BACK TO SIGN IN</button>';
+        document.getElementById('create-account').addEventListener('click', async () => {
+            const name = document.getElementById('register-name');
+            const email = document.getElementById('login-email');
+            const password = document.getElementById('login-password');
+            authError.hidden = true;
+            if (!name.value.trim()) { name.reportValidity(); return; }
+            if (!email.checkValidity()) { email.reportValidity(); return; }
+            if (password.value.length < 12) {
+                Api.showError(authError, new Error('Use a password of at least 12 characters.'));
+                password.focus();
+                return;
+            }
+            try {
+                await Api.signUp(name.value.trim(), email.value.trim(), password.value, registeringRole);
+                window.location.href = postAuthPath(registeringRole);
+            } catch (error) {
+                Api.showError(authError, error);
+            }
+        });
+        document.getElementById('back-to-login').addEventListener('click', () => window.location.reload());
+    });
+});
+
+const requestedRole = new URLSearchParams(location.search).get('role');
+if (location.protocol === 'file:') {
+    authError.textContent = 'This page is opened as a local file and cannot connect to the SQL database. Run start-app.bat, then open http://127.0.0.1:5080/Login.html.';
+    authError.hidden = false;
+}
+if (requestedRole === 'artist' || requestedRole === 'collector') {
+    document.getElementById(requestedRole + '-login').focus();
+}
+</script>
+<script>
+(() => {
+    const canvas = document.getElementById('login-canvas');
+    const context = canvas && canvas.getContext('2d');
+    if (!canvas || !context) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const particles = [];
+    const header = document.querySelector('.login-header');
+    const loginContainer = document.querySelector('.login-container');
+    const loginPanel = document.querySelector('.right-panel');
+    const lampSwitch = document.querySelector('.lamp-switch');
+    const requestedRole = new URLSearchParams(location.search).get('role');
+    const openOnLoad = requestedRole === 'artist' || requestedRole === 'collector';
+    let width = 0;
+    let height = 0;
+    let frameId = 0;
+    let previousTime = 0;
+    let cordStart = 0;
+    let lampOn = false;
+
+    function resizeCanvas() {
+        const bounds = canvas.getBoundingClientRect();
+        const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+        width = bounds.width;
+        height = bounds.height;
+        cordStart = header ? Math.max(0, header.getBoundingClientRect().bottom - bounds.top) : 0;
+        canvas.width = Math.round(width * pixelRatio);
+        canvas.height = Math.round(height * pixelRatio);
+        context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+
+        const particleCount = Math.min(34, Math.max(12, Math.round(width * height / 24000)));
+        particles.length = 0;
+        for (let index = 0; index < particleCount; index += 1) {
+            particles.push({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                radius: 1 + Math.random() * 2.4,
+                speed: 5 + Math.random() * 12,
+                phase: Math.random() * Math.PI * 2
+            });
+        }
+        draw(0, 0);
+    }
+
+    function drawLightBeam(time) {
+        const lampX = width * parseFloat(getComputedStyle(loginContainer).getPropertyValue('--lamp-x')) / 100;
+        const lampY = Math.max(cordStart + 34, height * 0.16);
+        const beamBottom = Math.min(height * 0.68, lampY + height * 0.48);
+        const beamWidth = Math.min(width * 0.46, 220);
+        const glow = 0.22 + (Math.sin(time / 370) + 1) * 0.055;
+
+        if (!lampOn) return;
+
+        const beam = context.createLinearGradient(lampX - beamWidth, 0, lampX + beamWidth, 0);
+        beam.addColorStop(0, 'rgba(255, 202, 92, 0)');
+        beam.addColorStop(0.5, 'rgba(255, 202, 92, ' + glow + ')');
+        beam.addColorStop(1, 'rgba(255, 202, 92, 0)');
+        context.beginPath();
+        context.moveTo(lampX - 11, lampY - 2);
+        context.lineTo(lampX + 11, lampY - 2);
+        context.lineTo(lampX + beamWidth, beamBottom);
+        context.lineTo(lampX - beamWidth, beamBottom);
+        context.closePath();
+        context.fillStyle = beam;
+        context.fill();
+    }
+
+    function draw(time, delta) {
+        context.clearRect(0, 0, width, height);
+        const progress = time / 1000;
+        drawLightBeam(time);
+
+        for (let stroke = 0; stroke < 4; stroke += 1) {
+            const offset = stroke / 4;
+            const sway = Math.sin(progress * 0.45 + stroke) * height * 0.035;
+            const gradient = context.createLinearGradient(0, height * (0.25 + offset), width, height * (0.6 + offset));
+            gradient.addColorStop(0, 'rgba(255, 128, 62, 0)');
+            gradient.addColorStop(0.45, 'rgba(255, 180, 95, 0.32)');
+            gradient.addColorStop(1, 'rgba(255, 106, 52, 0)');
+
+            context.beginPath();
+            context.moveTo(-width * 0.08, height * (0.28 + offset * 0.55) + sway);
+            context.bezierCurveTo(
+                width * 0.3, height * (0.08 + offset * 0.6) - sway,
+                width * 0.65, height * (0.8 - offset * 0.3) + sway,
+                width * 1.08, height * (0.45 + offset * 0.5) - sway
+            );
+            context.strokeStyle = gradient;
+            context.lineWidth = stroke % 2 === 0 ? 1.5 : 0.8;
+            context.shadowColor = 'rgba(255, 139, 66, 0.45)';
+            context.shadowBlur = 12;
+            context.stroke();
+        }
+        context.shadowBlur = 0;
+
+        particles.forEach((particle) => {
+            particle.y -= particle.speed * delta;
+            if (particle.y < -particle.radius * 4) {
+                particle.y = height + particle.radius * 4;
+                particle.x = Math.random() * width;
+            }
+            const pulse = 0.45 + (Math.sin(progress * 1.4 + particle.phase) + 1) * 0.25;
+            const glow = context.createRadialGradient(particle.x, particle.y, 0, particle.x, particle.y, particle.radius * 4);
+            glow.addColorStop(0, 'rgba(255, 221, 165, ' + pulse + ')');
+            glow.addColorStop(1, 'rgba(255, 145, 77, 0)');
+            context.beginPath();
+            context.fillStyle = glow;
+            context.arc(particle.x, particle.y, particle.radius * 4, 0, Math.PI * 2);
+            context.fill();
+        });
+    }
+
+    function animate(time) {
+        const delta = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 0;
+        previousTime = time;
+        draw(time, delta);
+        if (!reducedMotion.matches && !document.hidden) {
+            frameId = window.requestAnimationFrame(animate);
+        }
+    }
+
+    function startAnimation() {
+        window.cancelAnimationFrame(frameId);
+        previousTime = 0;
+        frameId = window.requestAnimationFrame(animate);
+    }
+
+    function setLampState(isOn) {
+        lampOn = isOn;
+        loginContainer.classList.toggle('lamp-on', lampOn);
+        loginPanel.setAttribute('aria-hidden', String(!lampOn));
+        lampSwitch.setAttribute('aria-pressed', String(lampOn));
+        lampSwitch.setAttribute(
+            'aria-label',
+            lampOn ? 'Turn off the gallery lamp and hide sign in' : 'Turn on the gallery lamp to show sign in'
+        );
+        lampSwitch.querySelector('.visually-hidden').textContent =
+            lampOn ? 'Turn off the gallery lamp and hide sign in' : 'Turn on the gallery lamp to show sign in';
+
+        draw(performance.now(), 0);
+        if (!reducedMotion.matches && !document.hidden) startAnimation();
+    }
+
+    lampSwitch.addEventListener('click', () => setLampState(!lampOn));
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) window.cancelAnimationFrame(frameId);
+        else if (!reducedMotion.matches) startAnimation();
+    });
+    reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) {
+            window.cancelAnimationFrame(frameId);
+            draw(performance.now(), 0);
+        } else if (!document.hidden) {
+            startAnimation();
+        }
+    });
+    setLampState(openOnLoad);
+    if (openOnLoad && requestedRole) {
+        document.getElementById(requestedRole + '-login').focus({ preventScroll: true });
+    }
+})();
+</script>
+</body>
+</html>

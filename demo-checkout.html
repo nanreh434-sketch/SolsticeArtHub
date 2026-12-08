@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demo Checkout - Solstice Art Hub</title>
+    <link rel="stylesheet" href="css/style.css?v=artwork-upload-v1">
+</head>
+<body>
+<header>
+    <a class="logo" href="index.html">
+        <img src="assets/logo.png" alt="Solstice Art Hub">
+        <span>SOLSTICE<br>ART HUB</span>
+    </a>
+    <nav>
+        <a href="index.html#featured">Explore</a>
+        <a href="index.html#artists">Artists</a>
+        <a href="index.html#how-works">About</a>
+        <a href="index.html#footer">Contact</a>
+    </nav>
+    <div class="user-menu">
+        <a class="cart-emoji" href="cart.html">Cart</a>
+        <button type="button" onclick="window.location.href='collector-dashboard.html'">My Account</button>
+    </div>
+</header>
+
+<main class="cart-page">
+    <section class="order-summary">
+        <p><strong>DEMO ONLY — NO MONEY MOVES</strong></p>
+        <h1>Simulated checkout</h1>
+        <p>This is a local preview of the payment flow. It will not charge a card or GCash account, reduce artwork stock, or count as a real sale.</p>
+        <p>Order: <strong id="demo-order">Loading…</strong></p>
+        <p>Selected method: <strong id="demo-method">—</strong></p>
+        <p id="demo-message" role="status" aria-live="polite" hidden></p>
+        <button class="primary checkout-button" id="demo-complete" type="button" disabled>Simulate successful checkout</button>
+        <button class="secondary continue-button" id="demo-cancel" type="button" disabled>Cancel demo checkout</button>
+    </section>
+</main>
+
+<script src="js/api.js?v=formdata-upload-v1"></script>
+<script>
+const reference = new URLSearchParams(location.search).get('reference');
+const orderLabel = document.getElementById('demo-order');
+const methodLabel = document.getElementById('demo-method');
+const message = document.getElementById('demo-message');
+const completeButton = document.getElementById('demo-complete');
+const cancelButton = document.getElementById('demo-cancel');
+
+function showMessage(text) {
+    message.textContent = text;
+    message.hidden = false;
+}
+
+Api.requireRole('collector').then(async (user) => {
+    if (!user) return;
+    if (!reference) {
+        showMessage('This demo checkout link is incomplete. Return to your cart and try again.');
+        return;
+    }
+    try {
+        const order = await Api.request('/orders/payments/' + encodeURIComponent(reference));
+        if (!order.isDemo) {
+            showMessage('This is not a demo checkout.');
+            return;
+        }
+        orderLabel.textContent = '#' + order.id;
+        methodLabel.textContent = order.paymentMethod.toUpperCase();
+        if (order.paymentStatus === 'demo_paid') {
+            showMessage('This demo order has already been completed.');
+            return;
+        }
+        if (order.paymentStatus === 'cancelled') {
+            showMessage('This demo checkout has been canceled.');
+            return;
+        }
+        completeButton.disabled = false;
+        cancelButton.disabled = false;
+    } catch (error) {
+        showMessage(error.message);
+    }
+}).catch((error) => showMessage(error.message));
+
+completeButton.addEventListener('click', async () => {
+    completeButton.disabled = true;
+    cancelButton.disabled = true;
+    try {
+        await Api.request('/orders/payments/' + encodeURIComponent(reference) + '/demo-confirm', { method:'POST' });
+        location.assign('cart.html?paymongo=demo&reference=' + encodeURIComponent(reference));
+    } catch (error) {
+        showMessage(error.message);
+        completeButton.disabled = false;
+        cancelButton.disabled = false;
+    }
+});
+
+cancelButton.addEventListener('click', async () => {
+    completeButton.disabled = true;
+    cancelButton.disabled = true;
+    try {
+        await Api.request('/orders/payments/' + encodeURIComponent(reference) + '/cancel', { method:'POST' });
+        location.assign('cart.html?paymongo=cancel&reference=' + encodeURIComponent(reference));
+    } catch (error) {
+        showMessage(error.message);
+        completeButton.disabled = false;
+        cancelButton.disabled = false;
+    }
+});
+</script>
+</body>
+</html>

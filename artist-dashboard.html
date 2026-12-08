@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artist Dashboard - Solstice Art Hub</title>
+    <link rel="stylesheet" href="css/style.css?v=artwork-upload-v1">
+</head>
+<body class="dashboard-body">
+<div class="dashboard-shell">
+    <aside class="dashboard-sidebar">
+        <a class="dashboard-brand" href="index.html">
+            <img src="assets/logo.png" alt="">
+            <span>SOLSTICE<br>ART HUB <small>· ARTIST</small></span>
+        </a>
+        <div class="dashboard-user">
+            <img id="artist-avatar" src="assets/logo.png" alt="">
+            <span><strong id="artist-sidebar-name">Artist</strong><small>Artist account</small></span>
+        </div>
+        <nav class="dashboard-nav" aria-label="Artist dashboard">
+            <button type="button" class="active" data-view="overview"><span>⌂</span>Overview</button>
+            <button type="button" data-view="storefront"><span>▧</span>Storefront</button>
+            <button type="button" data-view="inventory"><span>▤</span>Inventory</button>
+            <button type="button" data-view="analytics"><span>▥</span>Sales &amp; Analytics</button>
+            <button type="button" data-view="commissions"><span>✦</span>Commissions</button>
+            <button type="button" data-view="fulfillment"><span>♧</span>Fulfillment</button>
+            <a id="public-profile-link" class="dashboard-nav-profile" href="artist.html"><span>◉</span>My Profile</a>
+        </nav>
+        <div class="dashboard-sidebar-bottom">
+            <a href="artist-dashboard.html?view=profile">Edit artist profile</a>
+            <a href="index.html">← Back to marketplace</a>
+        </div>
+    </aside>
+    <main class="dashboard-main">
+        <header class="dashboard-topbar">
+            <div><span class="dashboard-eyebrow">ARTIST WORKSPACE</span><h1 id="dashboard-title">Overview</h1></div>
+            <div class="dashboard-top-actions"><a href="index.html">Marketplace</a><button type="button" id="sign-out">Sign out</button></div>
+        </header>
+        <div id="dashboard-content" class="dashboard-content" aria-live="polite"></div>
+    </main>
+</div>
+<script src="js/api.js?v=formdata-upload-v1"></script>
+<script>
+const content = document.getElementById('dashboard-content');
+const title = document.getElementById('dashboard-title');
+let artist;
+let dashboard;
+let artworks = [];
+let commissions = [];
+let orders = [];
+let activeView = 'overview';
+let activeCommissionId;
+
+function node(tag, className, text) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+}
+function money(value) { return '₱' + Number(value).toLocaleString(); }
+function button(text, action, value) {
+    const element = node('button', 'dash-outline-button', text);
+    element.type = 'button';
+    element.dataset[action] = value === undefined ? '' : String(value);
+    return element;
+}
+function setView(view, name) {
+    activeView = view;
+    title.textContent = name;
+    content.replaceChildren();
+    document.querySelectorAll('.dashboard-nav [data-view]').forEach((item) => item.classList.toggle('active', item.dataset.view === view));
+}
+function pageHeading(eyebrow, heading, description, action) {
+    const section = node('div', 'dashboard-page-heading');
+    const text = node('div');
+    text.append(node('p', '', eyebrow), node('h2', '', heading), node('span', '', description));
+    section.appendChild(text);
+    if (action) section.appendChild(action);
+    return section;
+}
+function statGrid(entries) {
+    const grid = node('div', 'dash-stat-grid');
+    entries.forEach(([label, value, note]) => {
+        const card = node('article');
+        card.append(node('span', '', label), node('strong', '', value), node('small', '', note));
+        grid.appendChild(card);
+    });
+    return grid;
+}
+function appendTestFinancials(target, data) {
+    if (!data.testOrderCount) return;
+    target.appendChild(node('h2', 'dash-section-title', 'Test-mode payments'));
+    target.appendChild(node('p', 'dash-muted', 'Calculated for Xendit tests only. No money is transferred, and these amounts are not real earnings or payouts.'));
+    target.appendChild(statGrid([
+        ['Test gross sales', money(data.testGrossSales), 'Paid test orders'],
+        ['Test platform commission', money(data.testCommission), 'Calculated by print size'],
+        ['Test artist net', money(data.testNetEarnings), 'Not paid out'],
+        ['Test orders', String(data.testOrderCount), 'Excluded from real totals']
+    ]));
+}
+function artworkCard(work) {
+    const card = node('article', 'dash-artwork-card');
+    const link = node('a');
+    link.href = 'Product.html?id=' + work.id;
+    const image = node('img');
+    image.src = work.imageUrl;
+    image.alt = work.title;
+    link.appendChild(image);
+    const info = node('div', 'dash-artwork-info');
+    info.append(node('span', '', work.category + ' · ' + work.status), node('h3', '', work.title));
+    const row = node('div');
+    row.appendChild(node('strong', '', money(work.price)));
+    row.append(button('Edit', 'editArtwork', work.id), button('Archive', 'archiveArtwork', work.id));
+    info.appendChild(row);
+    card.append(link, info);
+    return card;
+}
+function showArtworkGrid(list) {
+    if (!list.length) {
+        content.append(node('div', 'dashboard-empty'));
+        const empty = content.lastChild;
+        empty.append(node('h2', '', 'No artworks yet'), node('p', '', 'Add an artwork to start building your shop.'));
+        empty.appendChild(button('+ Add artwork', 'addArtwork'));
+        return;
+    }
+    const grid = node('div', 'dash-artwork-grid');
+    list.forEach((work) => grid.appendChild(artworkCard(work)));
+    content.appendChild(grid);
+}
+function updateArtworkForm(existing) {
+    const form = node('form', 'dash-panel artwork-editor');
+    form.appendChild(node('h2', '', existing ? 'Edit artwork' : 'Add artwork'));
+    const fields = [
+        ['title','Title','text',existing ? existing.title : '',true],
+        ['category','Category','text',existing ? existing.category : 'Painting',true],
+        ['medium','Medium','text',existing ? existing.medium || '' : '',false],
+        ['description','Description','textarea',existing ? existing.description || '' : '',false],
+        ['price','Price (PHP)','number',existing ? existing.price : '',true],
+        ['imageUrl','Image URL','text',existing ? existing.imageUrl : '/assets/Image 7.jpg',true],
+        ['editionSize','Edition size','number',existing ? existing.editionSize || '' : '',false],
+        ['stock','Available stock','number',existing ? existing.stock : 1,true]
+    ];
+    fields.forEach(([name, label, type, value, required]) => {
+        const id = 'artwork-' + name;
+        const fieldLabel = node('label', '', label);
+        fieldLabel.htmlFor = id;
+        const input = node(type === 'textarea' ? 'textarea' : 'input');
+        input.id = id;
+        input.name = name;
+        input.required = Boolean(required);
+        input.value = value;
+        if (type !== 'textarea') input.type = type;
+        if (type === 'number') { input.min = name === 'price' ? '0.01' : '0'; input.step = name === 'price' ? '0.01' : '1'; }
+        form.append(fieldLabel, input);
+    });
+    const uploadLabel = node('label', '', 'Upload artwork image (JPEG, PNG, or WebP; up to 8 MB)');
+    uploadLabel.htmlFor = 'artwork-image-upload';
+    const uploadInput = node('input');
+    uploadInput.id = 'artwork-image-upload';
+    uploadInput.type = 'file';
+    uploadInput.accept = 'image/jpeg,image/png,image/webp';
+    uploadInput.dataset.artworkImageUpload = '';
+    const uploadStatus = node('p', 'artwork-upload-status', 'Choose an image to upload it to your shop.');
+    uploadStatus.setAttribute('role', 'status');
+    const imagePreview = node('img', 'artwork-image-preview');
+    imagePreview.alt = 'Artwork image preview';
+    imagePreview.hidden = true;
+    const imageUrl = form.querySelector('#artwork-imageUrl');
+    if (imageUrl.value) {
+        imagePreview.src = imageUrl.value;
+        imagePreview.hidden = false;
+        imagePreview.addEventListener('error', () => { imagePreview.hidden = true; }, { once: true });
+    }
+    form.append(uploadLabel, uploadInput, uploadStatus, imagePreview);
+    const statusLabel = node('label', '', 'Listing status');
+    statusLabel.htmlFor = 'artwork-status';
+    const status = node('select');
+    status.id = 'artwork-status';
+    status.name = 'status';
+    [['published','Published'],['draft','Draft']].forEach(([value, label]) => {
+        const option = node('option', '', label);
+        option.value = value;
+        status.appendChild(option);
+    });
+    status.value = existing ? existing.status.toLowerCase() : 'published';
+    form.append(statusLabel, status);
+    const save = node('button', 'dash-button', existing ? 'Save changes' : 'Publish artwork');
+    save.type = 'submit';
+    form.append(save, button('Cancel', 'cancelEditor'));
+    content.prepend(form);
+    form.dataset.artworkId = existing ? String(existing.id) : '';
+}
+async function loadArtworks() { artworks = await Api.request('/artist/artworks'); }
+async function renderOverview() {
+    setView('overview', 'Overview');
+    dashboard = await Api.request('/artist/dashboard');
+    const welcome = node('div', 'dashboard-welcome');
+    const copy = node('div');
+    copy.append(node('p', '', 'ARTIST WORKSPACE'), node('h2', '', 'Welcome, ' + artist.name), node('span', '', 'Your studio activity and store performance at a glance.'));
+    welcome.append(copy, button('+ Add artwork', 'addArtwork'));
+    content.append(welcome);
+    content.appendChild(statGrid([
+        ['Published artworks', String(dashboard.artworkCount), 'Available inventory: ' + dashboard.availableInventory],
+        ['Gross sales', money(dashboard.grossSales), 'Paid orders'],
+        ['Platform commission', money(dashboard.platformCommission), 'Deducted from sales'],
+        ['Your net earnings', money(dashboard.artistNetEarnings), 'Before payouts'],
+        ['Open commissions', String(dashboard.openCommissions), 'Needs your attention'],
+        ['Orders', String(dashboard.orderCount), 'Across your published work']
+    ]));
+    appendTestFinancials(content, dashboard);
+    await loadArtworks();
+    content.appendChild(node('h2', 'dash-section-title', 'Your latest artworks'));
+    showArtworkGrid(artworks.slice(0, 4));
+}
+async function renderStorefront() {
+    setView('storefront', 'Storefront');
+    await loadArtworks();
+    content.appendChild(pageHeading('YOUR PUBLIC SHOP', 'Storefront', 'Manage the artworks collectors see on your profile.', button('+ Add artwork', 'addArtwork')));
+    showArtworkGrid(artworks.filter((work) => work.status === 'published'));
+}
+async function renderInventory() {
+    setView('inventory', 'Inventory');
+    await loadArtworks();
+    content.appendChild(pageHeading('STUDIO MANAGEMENT', 'Inventory', 'Manage listing status, price, and available stock.', button('+ Add artwork', 'addArtwork')));
+    if (!artworks.length) { showArtworkGrid([]); return; }
+    const panel = node('section', 'dash-panel dash-table-panel');
+    const table = node('table', 'dash-table');
+    const head = node('thead');
+    const headRow = node('tr');
+    ['Artwork','Category','Price','Available','Status','Actions'].forEach((label) => headRow.appendChild(node('th','',label)));
+    head.appendChild(headRow);
+    const body = node('tbody');
+    artworks.forEach((work) => {
+        const row = node('tr');
+        const artworkCell = node('td');
+        const art = node('div','table-art');
+        const image = node('img'); image.src = work.imageUrl; image.alt = '';
+        art.append(image, node('strong','',work.title)); artworkCell.appendChild(art);
+        row.append(artworkCell, node('td','',work.category), node('td','',money(work.price)));
+        const stockCell = node('td');
+        const stock = node('input','stock-input'); stock.type='number'; stock.min='0'; stock.value=String(work.stock);
+        stock.setAttribute('aria-label','Available quantity for ' + work.title);
+        stock.dataset.stock = String(work.id);
+        stockCell.appendChild(stock);
+        row.append(stockCell, node('td','',work.status), node('td'));
+        row.lastChild.append(button('Edit','editArtwork',work.id), button('Archive','archiveArtwork',work.id));
+        body.appendChild(row);
+    });
+    table.append(head,body); panel.appendChild(table); content.appendChild(panel);
+}
+async function renderAnalytics() {
+    setView('analytics','Sales & Analytics');
+    dashboard = await Api.request('/artist/dashboard');
+    content.appendChild(pageHeading('YOUR PERFORMANCE','Sales & Analytics','Current totals from your paid orders and active listings.'));
+    content.appendChild(statGrid([
+        ['Gross sales',money(dashboard.grossSales),'Paid orders only'],
+        ['Platform commission',money(dashboard.platformCommission),'Deducted from paid sales'],
+        ['Your net earnings',money(dashboard.artistNetEarnings),'Before artist payouts'],
+        ['Orders',String(dashboard.orderCount),'All fulfillment states']
+    ]));
+    appendTestFinancials(content, dashboard);
+    content.appendChild(node('p','dash-muted','Commission is calculated per artwork and print size when an order is placed. Your net earnings are recorded here; artist payouts are handled separately.'));
+}
+async function renderCommissions() {
+    setView('commissions','Commission hub');
+    const statuses = ['New','Negotiating','In progress','Done','Declined'];
+    commissions = await Api.request('/artist/commissions');
+    const tabs = node('div','commission-status-tabs');
+    ['All',...statuses].forEach((status) => {
+        const tab = node('button',status === (activeView === 'commissions' ? window.commissionFilter : '') ? 'active' : '',status);
+        tab.type='button'; tab.dataset.commissionFilter=status;
+        const count = node('span','',String(status === 'All' ? commissions.length : commissions.filter((item) => item.status === status).length));
+        tab.appendChild(count); tabs.appendChild(tab);
+    });
+    let filter = window.commissionFilter || 'All';
+    tabs.querySelectorAll('[data-commission-filter]').forEach((tab) => tab.classList.toggle('active',tab.dataset.commissionFilter===filter));
+    content.appendChild(tabs);
+    const visible = commissions.filter((item) => filter === 'All' || item.status === filter);
+    if (!visible.length) {
+        const empty = node('div','dashboard-empty'); empty.append(node('h2','','No commission requests'),node('p','','Requests from collectors appear here.')); content.appendChild(empty); return;
+    }
+    const wrapper = node('div','commission-workspace');
+    const list = node('section','commission-list-panel');
+    list.appendChild(node('div','dash-panel-heading'));
+    list.firstChild.append(node('h2','','Briefs'),node('span','',visible.length+' requests'));
+    const briefList = node('div','commission-brief-list');
+    visible.forEach((item) => {
+        const brief = node('button','commission-brief' + (item.id === activeCommissionId ? ' selected' : ''));
+        brief.type='button'; brief.dataset.commission=String(item.id);
+        const image=node('img'); image.src=item.referenceImage || 'assets/logo.png'; image.alt='';
+        const detail=node('span');
+        detail.append(node('strong','',item.collector),node('small','',item.title),node('small','',money(item.budget)+' · Due '+item.dueDate));
+        brief.append(image,detail,node('em','',item.status)); briefList.appendChild(brief);
+    });
+    list.appendChild(briefList);
+    const detail = node('section','commission-detail-panel');
+    const selected = commissions.find((item) => item.id === activeCommissionId) || visible[0];
+    activeCommissionId = selected.id;
+    detail.append(node('span','status-pill status-orange',selected.status),node('h2','','Brief from '+selected.collector),node('p','',selected.title));
+    detail.appendChild(node('p','brief-description',selected.details));
+    detail.append(node('p','','Budget: '+money(selected.budget)+' · Due: '+selected.dueDate));
+    const messageLabel=node('label','commission-message-label','Message to collector'); messageLabel.htmlFor='commission-message';
+    const message=node('textarea'); message.id='commission-message'; message.value=selected.artistMessage || '';
+    const budgetLabel=node('label','commission-message-label','Proposed price (₱)'); budgetLabel.htmlFor='counter-offer';
+    const budget=node('input'); budget.id='counter-offer'; budget.type='number'; budget.min='1'; budget.value=String(selected.budget);
+    detail.append(messageLabel,message,budgetLabel,budget);
+    const actions=node('div','commission-actions');
+    if (selected.status === 'New' || selected.status === 'Negotiating') {
+        actions.append(button('Accept / start work','commissionAction','In progress'),button('Counter / negotiate','commissionAction','Negotiating'),button('Decline','commissionAction','Declined'));
+    } else if (selected.status === 'In progress') actions.append(button('Mark complete','commissionAction','Done'));
+    detail.appendChild(actions);
+    wrapper.append(list,detail); content.appendChild(wrapper);
+}
+async function renderFulfillment() {
+    setView('fulfillment','Fulfillment');
+    orders = await Api.request('/artist/orders');
+    content.appendChild(pageHeading('ORDERS & SHIPPING','Fulfillment','Pack orders and keep collectors updated.'));
+    if (!orders.length) {
+        const empty=node('div','dashboard-empty'); empty.append(node('h2','','No orders yet'),node('p','','When collectors order your artwork, fulfillment details will show here.')); content.appendChild(empty); return;
+    }
+    const panel=node('section','dash-panel dash-table-panel');
+    const table=node('table','dash-table');
+    const head=node('thead'), headRow=node('tr');
+    ['Order','Collector','Artwork','Date','Gross','Commission','Your net','Status','Action'].forEach((value)=>headRow.appendChild(node('th','',value)));
+    head.appendChild(headRow);
+    const body=node('tbody');
+    orders.forEach((order)=>{
+        const row=node('tr');
+        const isDemo = order.isDemo === true || order.paymentStatus.startsWith('demo_');
+        const isTest = order.isTest === true || order.paymentStatus.startsWith('test_');
+        const isTestPaid = isTest && order.paymentStatus === 'test_paid';
+        const showFinancials = !isDemo && (!isTest || isTestPaid);
+        row.append(node('td','','#'+order.id),node('td','',order.collector));
+        const artCell=node('td'); const art=node('div','table-art'); const image=node('img'); image.src=order.imageUrl; image.alt='';
+        art.append(image,node('strong','',order.artwork)); artCell.appendChild(art);
+        row.append(artCell,node('td','',new Date(order.createdAt+'Z').toLocaleDateString()),
+            node('td','',showFinancials ? money(order.grossSales) : '—'),node('td','',showFinancials ? money(order.platformCommission) : '—'),node('td','',showFinancials ? money(order.artistNet) : '—'),
+            node('td','',isDemo ? 'DEMO ONLY · no payment' : isTest ? (isTestPaid ? 'TEST PAYMENT · no real earnings' : 'TEST PAYMENT PENDING · no real earnings') : (order.paymentMethod ? order.paymentMethod.toUpperCase()+' · ' : '')+order.status+' · '+order.paymentStatus.replace('_',' ')));
+        const actions=node('td');
+        const canFulfill = !isTest && !isDemo && (order.paymentStatus === 'paid' || (!order.paymentMethod && order.paymentStatus === 'awaiting_payment'));
+        if (canFulfill && (order.status === 'pending' || order.status === 'processing')) actions.appendChild(button('Mark shipped','shipOrder',order.id));
+        else if (order.status === 'shipped') actions.appendChild(button('Mark delivered','deliverOrder',order.id));
+        else actions.textContent='—';
+        row.appendChild(actions); body.appendChild(row);
+    });
+    table.append(head,body); panel.appendChild(table); content.appendChild(panel);
+}
+function renderProfile() {
+    setView('profile','Edit artist profile');
+    const form=node('form','dash-panel collector-profile-form artist-profile-form');
+    form.appendChild(node('div','dash-panel-heading'));
+    form.firstChild.appendChild(node('h2','','Public profile'));
+    const fields=[['name','Display name',artist.name,100],['bio','Artist bio',artist.bio||'',2000],['location','Location',artist.location||'',100]];
+    fields.forEach(([key,label,value,max])=>{
+        const labelNode=node('label','',label);labelNode.htmlFor='artist-profile-'+key;
+        const input=key==='bio'?node('textarea'):node('input');
+        input.id='artist-profile-'+key;input.name=key;input.value=value;input.maxLength=max;
+        if(key==='bio')input.rows=5;
+        if(key==='name')input.required=true;
+        form.append(labelNode,input);
+    });
+    const save=node('button','dash-button','Save profile');save.type='submit';form.appendChild(save);
+    content.appendChild(form);
+}
+const viewHandlers={overview:renderOverview,storefront:renderStorefront,inventory:renderInventory,analytics:renderAnalytics,commissions:renderCommissions,fulfillment:renderFulfillment,profile:renderProfile};
+async function openView(view) {
+    try { await (viewHandlers[view] || renderOverview)(); }
+    catch(error) { content.replaceChildren(); const message=node('div','dashboard-empty'); message.append(node('h2','','Unable to load this section'),node('p','',error.message)); content.appendChild(message); }
+}
+document.querySelector('.dashboard-nav').addEventListener('click',(event)=>{
+    const item=event.target.closest('[data-view]'); if(item) openView(item.dataset.view);
+});
+content.addEventListener('click',async(event)=>{
+    const action=event.target.closest('[data-add-artwork]');
+    if(action){updateArtworkForm(null);return;}
+    const cancel=event.target.closest('[data-cancel-editor]');
+    if(cancel){openView(activeView);return;}
+    const edit=event.target.closest('[data-edit-artwork]');
+    if(edit){const item=artworks.find((work)=>work.id===Number(edit.dataset.editArtwork));if(item)updateArtworkForm(item);return;}
+    const archive=event.target.closest('[data-archive-artwork]');
+    if(archive && confirm('Archive this artwork? It will no longer appear in the marketplace.')){
+        try{await Api.request('/artist/artworks/'+archive.dataset.archiveArtwork,{method:'DELETE'});await openView(activeView);}
+        catch(error){alert(error.message);}return;
+    }
+    const filter=event.target.closest('[data-commission-filter]');
+    if(filter){window.commissionFilter=filter.dataset.commissionFilter;activeCommissionId=undefined;renderCommissions();return;}
+    const brief=event.target.closest('[data-commission]');
+    if(brief){activeCommissionId=Number(brief.dataset.commission);renderCommissions();return;}
+    const commissionAction=event.target.closest('[data-commission-action]');
+    if(commissionAction){
+        const item=commissions.find((commission)=>commission.id===activeCommissionId);
+        if(!item)return;
+        const budgetValue=Number(document.getElementById('counter-offer').value);
+        const payload={status:commissionAction.dataset.commissionAction,message:document.getElementById('commission-message').value};
+        if(payload.status==='Negotiating')payload.budget=budgetValue;
+        try{await Api.request('/artist/commissions/'+item.id,{method:'PATCH',body:JSON.stringify(payload)});window.commissionFilter=payload.status;await renderCommissions();}
+        catch(error){alert(error.message);}return;
+    }
+    const ship=event.target.closest('[data-ship-order], [data-deliver-order]');
+    if(ship){
+        const status=ship.dataset.shipOrder?'shipped':'delivered';
+        const orderId=ship.dataset.shipOrder || ship.dataset.deliverOrder;
+        try{await Api.request('/artist/orders/'+orderId,{method:'PATCH',body:JSON.stringify({status})});await renderFulfillment();}
+        catch(error){alert(error.message);}
+    }
+});
+content.addEventListener('change',async(event)=>{
+    const upload = event.target.closest('[data-artwork-image-upload]');
+    if(upload){
+        const file=upload.files[0];
+        if(!file)return;
+        const form=upload.closest('.artwork-editor');
+        const status=form.querySelector('.artwork-upload-status');
+        const save=form.querySelector('button[type="submit"]');
+        if(file.size>8*1024*1024){
+            status.textContent='Image files must be 8 MB or smaller.';
+            status.setAttribute('role','alert');
+            upload.value='';
+            return;
+        }
+        if(file.type&&!['image/jpeg','image/png','image/webp'].includes(file.type)){
+            status.textContent='Choose a JPEG, PNG, or WebP image.';
+            status.setAttribute('role','alert');
+            upload.value='';
+            return;
+        }
+        const data=new FormData();
+        data.append('image',file);
+        form.dataset.uploading='true';
+        upload.disabled=true;
+        save.disabled=true;
+        status.setAttribute('role','status');
+        status.textContent='Uploading image…';
+        try{
+            const result=await Api.request('/artist/uploads',{method:'POST',body:data});
+            form.querySelector('#artwork-imageUrl').value=result.imageUrl;
+            const preview=form.querySelector('.artwork-image-preview');
+            preview.src=result.imageUrl;
+            preview.hidden=false;
+            status.textContent='Image uploaded and ready to publish.';
+        }catch(error){
+            status.textContent=error.message;
+            status.setAttribute('role','alert');
+            upload.value='';
+        }finally{
+            delete form.dataset.uploading;
+            upload.disabled=false;
+            save.disabled=false;
+        }
+        return;
+    }
+    const stock=event.target.closest('[data-stock]');
+    if(!stock)return;
+    const item=artworks.find((work)=>work.id===Number(stock.dataset.stock));
+    if(!item)return;
+    try{
+        await Api.request('/artist/artworks/'+item.id,{method:'PUT',body:JSON.stringify({
+            title:item.title,category:item.category,medium:item.medium,description:item.description,
+            price:item.price,imageUrl:item.imageUrl,editionSize:item.editionSize,stock:Number(stock.value),status:item.status
+        })});
+        await renderInventory();
+    }catch(error){alert(error.message);await renderInventory();}
+});
+content.addEventListener('submit',async(event)=>{
+    const form=event.target.closest('.artwork-editor');if(!form)return;
+    event.preventDefault();
+    if(form.dataset.uploading)return;
+    const values=Object.fromEntries(new FormData(form).entries());
+    const payload={...values,price:Number(values.price),stock:Number(values.stock),editionSize:values.editionSize?Number(values.editionSize):null};
+    const route=form.dataset.artworkId?'/artist/artworks/'+form.dataset.artworkId:'/artist/artworks';
+    try{await Api.request(route,{method:form.dataset.artworkId?'PUT':'POST',body:JSON.stringify(payload)});await openView(activeView);}
+    catch(error){alert(error.message);}
+});
+content.addEventListener('submit',async(event)=>{
+    const form=event.target.closest('.artist-profile-form');if(!form)return;
+    event.preventDefault();
+    const values=Object.fromEntries(new FormData(form).entries());
+    try{
+        await Api.request('/artist/profile',{method:'PUT',body:JSON.stringify(values)});
+        artist=await Api.currentUser();
+        document.getElementById('artist-sidebar-name').textContent=artist.name;
+        alert('Profile saved.');
+    }catch(error){alert(error.message);}
+});
+document.getElementById('sign-out').addEventListener('click',async()=>{
+    try{await Api.signOut();}catch(error){alert(error.message);}
+    location.href='index.html';
+});
+Api.requireRole('artist').then((user)=>{
+    if(!user)return;
+    artist=user;
+    document.getElementById('artist-sidebar-name').textContent=user.name;
+    document.getElementById('artist-avatar').src=user.avatarUrl||'assets/logo.png';
+    document.getElementById('public-profile-link').href='artist.html?id='+encodeURIComponent(user.id);
+    openView(new URLSearchParams(location.search).get('view')||'overview');
+}).catch((error)=>{content.textContent=error.message;});
+</script>
+</body>
+</html>
