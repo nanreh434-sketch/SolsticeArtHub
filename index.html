@@ -412,6 +412,13 @@ function makeArtworkCard(work) {
     const price = document.createElement('h2');
     price.textContent = '₱' + Number(work.price).toLocaleString();
     details.append(title, category, price);
+    if (work.stock < 1) {
+        const stockStatus = document.createElement('p');
+        stockStatus.className = 'art-stock-status';
+        stockStatus.textContent = 'Sold out';
+        stockStatus.setAttribute('aria-label', 'Sold out');
+        details.appendChild(stockStatus);
+    }
     card.append(imageBox, details);
     return card;
 }

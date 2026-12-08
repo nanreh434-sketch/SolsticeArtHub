@@ -400,6 +400,15 @@ nav a:hover{
     font-size:22px;
 }
 
+.art-stock-status{
+    margin:10px 0 0;
+    color:#ffb36b;
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+}
+
 .art-tag{
     display:inline-block;
 
@@ -1123,6 +1132,16 @@ footer{
 .cart-item-info p{
     color:#c7aaa1;
     margin-bottom:8px;
+}
+
+.cart-item-info .cart-stock-status{
+    color:#e7b58b;
+    font-size:13px;
+}
+
+.cart-item-info .cart-stock-status.sold-out{
+    color:#ff916d;
+    font-weight:700;
 }
 
 .cart-item-info h2{

@@ -68,6 +68,8 @@ let paymentAvailable = false;
 let demoMode = false;
 let testMode = false;
 const money = (amount) => '₱' + Number(amount).toLocaleString();
+const canCheckout = () => paymentAvailable && cart.length > 0 &&
+    cart.every((item) => item.stock > 0 && item.quantity <= item.stock);
 
 function renderCart(result) {
     cart = result.items;
@@ -79,7 +81,6 @@ function renderCart(result) {
         cartItems.appendChild(empty);
         document.getElementById('checkout-button').disabled = true;
     } else {
-        document.getElementById('checkout-button').disabled = !paymentAvailable;
         cart.forEach((item) => {
             const row = document.createElement('article');
             row.className = 'cart-item';
@@ -94,6 +95,14 @@ function renderCart(result) {
             title.textContent = item.title;
             const size = document.createElement('span');
             size.textContent = item.printSize;
+            const stockStatus = document.createElement('p');
+            stockStatus.className = 'cart-stock-status' + (item.stock < 1 ? ' sold-out' : '');
+            stockStatus.textContent = item.stock < 1
+                ? 'Out of stock — remove this item to continue.'
+                : item.quantity > item.stock
+                    ? 'Only ' + item.stock + ' available — reduce the quantity to continue.'
+                    : item.stock + ' available';
+            stockStatus.setAttribute('role', item.stock < item.quantity ? 'alert' : 'status');
             const actions = document.createElement('div');
             actions.className = 'cart-item-actions';
             const amount = document.createElement('strong');
@@ -101,8 +110,9 @@ function renderCart(result) {
             const quantity = document.createElement('input');
             quantity.type = 'number';
             quantity.min = '1';
-            quantity.max = String(Math.min(20, item.stock));
+            quantity.max = String(Math.max(1, Math.min(20, item.stock)));
             quantity.value = String(item.quantity);
+            quantity.disabled = item.stock < 1;
             quantity.setAttribute('aria-label', 'Quantity for ' + item.title);
             quantity.addEventListener('change', async () => {
                 try {
@@ -117,11 +127,12 @@ function renderCart(result) {
                 try { await Api.request('/cart/' + item.id, { method:'DELETE' }); await loadCart(); }
                 catch (error) { alert(error.message); }
             });
-            details.append(artist, title, size);
+            details.append(artist, title, size, stockStatus);
             actions.append(amount, quantity, remove);
             row.append(image, details, actions);
             cartItems.appendChild(row);
         });
+        document.getElementById('checkout-button').disabled = !canCheckout();
     }
     document.getElementById('subtotal').textContent = money(result.subtotal);
     document.getElementById('total').textContent = money(result.total);
@@ -151,13 +162,17 @@ async function loadPaymentConfig() {
         notice.textContent = providerName + ' is not configured. Contact the marketplace owner.';
         button.disabled = true;
     }
-    if (cart.length) button.disabled = !paymentAvailable;
+    button.disabled = !canCheckout();
 }
 
 checkoutForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!checkoutForm.reportValidity()) return;
     if (!cart.length) { alert('Your cart is empty.'); return; }
+    if (!canCheckout()) {
+        alert('One or more items are out of stock or exceed the available quantity. Update your cart before checking out.');
+        return;
+    }
     const form = new FormData(checkoutForm);
     const button = document.getElementById('checkout-button');
     button.disabled = true;

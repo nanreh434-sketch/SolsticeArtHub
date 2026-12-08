@@ -668,7 +668,7 @@ app.MapPost("/api/orders", async (HttpContext context, CheckoutRequest request) 
         commission.Parameters.AddWithValue("$net", grossCents - commissionCents);
         commission.Parameters.AddWithValue("$rate", commissionRate);
         commission.ExecuteNonQuery();
-        if (!isDemoMode && !isTestMode)
+        if (!isDemoMode)
         {
             using var stock = connection.CreateCommand();
             stock.Transaction = transaction;
@@ -682,8 +682,8 @@ app.MapPost("/api/orders", async (HttpContext context, CheckoutRequest request) 
     {
         payment.Transaction = transaction;
         payment.CommandText = """
-            INSERT INTO payment_transactions (order_id, provider, payment_method, reference_number, checkout_session_id, status, is_demo, is_test)
-            VALUES ($order, $provider, $method, $reference, $session, 'pending', $isDemo, $isTest)
+            INSERT INTO payment_transactions (order_id, provider, payment_method, reference_number, checkout_session_id, status, is_demo, is_test, stock_deducted)
+            VALUES ($order, $provider, $method, $reference, $session, 'pending', $isDemo, $isTest, $stockDeducted)
             """;
         payment.Parameters.AddWithValue("$order", orderId);
         payment.Parameters.AddWithValue("$provider", provider);
@@ -692,6 +692,7 @@ app.MapPost("/api/orders", async (HttpContext context, CheckoutRequest request) 
         payment.Parameters.AddWithValue("$session", isDemoMode ? "demo_" + reference : paymentSessionId!);
         payment.Parameters.AddWithValue("$isDemo", isDemoMode ? 1 : 0);
         payment.Parameters.AddWithValue("$isTest", isTestMode ? 1 : 0);
+        payment.Parameters.AddWithValue("$stockDeducted", isDemoMode ? 0 : 1);
         payment.ExecuteNonQuery();
     }
     using var clearCart = connection.CreateCommand();
@@ -1544,7 +1545,7 @@ public static class PaymentSettlement
         using var lookup = connection.CreateCommand();
         lookup.Transaction = transaction;
         lookup.CommandText = """
-            SELECT o.id, CAST(ROUND(o.total * 100) AS INTEGER), o.payment_status, o.status, p.payment_id
+            SELECT o.id, CAST(ROUND(o.total * 100) AS INTEGER), o.payment_status, o.status, p.payment_id, p.stock_deducted
             FROM orders o JOIN payment_transactions p ON p.order_id=o.id
             WHERE p.reference_number=$reference AND p.checkout_session_id=$session AND p.provider=$provider AND p.is_demo=0
             """;
@@ -1558,10 +1559,33 @@ public static class PaymentSettlement
         var currentPaymentStatus = reader.GetString(2);
         var currentOrderStatus = reader.GetString(3);
         var currentPaymentId = Db.NullableString(reader, 4);
+        var stockWasDeducted = reader.GetInt32(5) == 1;
         reader.Close();
         if (string.IsNullOrWhiteSpace(paymentId) || amountCents != expectedCents || currentOrderStatus == "cancelled") return false;
         if (currentPaymentStatus == "paid") return currentPaymentId == paymentId;
         if (currentPaymentStatus != "awaiting_payment") return false;
+
+        if (!stockWasDeducted)
+        {
+            var items = new List<(int ArtworkId, int Quantity)>();
+            using (var selectItems = connection.CreateCommand())
+            {
+                selectItems.Transaction = transaction;
+                selectItems.CommandText = "SELECT artwork_id, quantity FROM order_items WHERE order_id=$order";
+                selectItems.Parameters.AddWithValue("$order", orderId);
+                using var itemReader = selectItems.ExecuteReader();
+                while (itemReader.Read()) items.Add((itemReader.GetInt32(0), itemReader.GetInt32(1)));
+            }
+            foreach (var item in items)
+            {
+                using var stock = connection.CreateCommand();
+                stock.Transaction = transaction;
+                stock.CommandText = "UPDATE artworks SET stock=stock-$quantity WHERE id=$artwork AND stock >= $quantity";
+                stock.Parameters.AddWithValue("$quantity", item.Quantity);
+                stock.Parameters.AddWithValue("$artwork", item.ArtworkId);
+                if (stock.ExecuteNonQuery() != 1) return false;
+            }
+        }
 
         using var updateOrder = connection.CreateCommand();
         updateOrder.Transaction = transaction;
@@ -1575,7 +1599,7 @@ public static class PaymentSettlement
         updatePayment.Transaction = transaction;
         updatePayment.CommandText = """
             UPDATE payment_transactions
-            SET status='paid', payment_id=$payment, provider_fee_cents=$fee, paid_at=CURRENT_TIMESTAMP
+            SET status='paid', payment_id=$payment, provider_fee_cents=$fee, paid_at=CURRENT_TIMESTAMP, stock_deducted=1
             WHERE order_id=$order AND status='pending'
             """;
         updatePayment.Parameters.AddWithValue("$payment", paymentId);
@@ -1610,15 +1634,15 @@ public static class PaymentSettlement
         using var restore = connection.CreateCommand();
         restore.Transaction = transaction;
         restore.CommandText = """
-            SELECT collector_id,
-                   EXISTS (SELECT 1 FROM payment_transactions p WHERE p.order_id=orders.id AND p.is_test=1)
-            FROM orders WHERE id=$order
+            SELECT o.collector_id, p.stock_deducted
+            FROM orders o JOIN payment_transactions p ON p.order_id=o.id
+            WHERE o.id=$order
             """;
         restore.Parameters.AddWithValue("$order", orderId);
         using var ownerReader = restore.ExecuteReader();
         if (!ownerReader.Read()) return false;
         var collectorId = ownerReader.GetInt32(0);
-        var isTest = ownerReader.GetInt32(1) == 1;
+        var stockWasDeducted = ownerReader.GetInt32(1) == 1;
         ownerReader.Close();
         var purchasedItems = new List<(int ArtworkId, int Quantity, string Size)>();
         using (var items = connection.CreateCommand())
@@ -1631,7 +1655,7 @@ public static class PaymentSettlement
         }
         foreach (var item in purchasedItems)
         {
-            if (!isTest)
+            if (stockWasDeducted)
             {
                 using var stock = connection.CreateCommand();
                 stock.Transaction = transaction;
@@ -1657,7 +1681,7 @@ public static class PaymentSettlement
         }
         using var expirePayment = connection.CreateCommand();
         expirePayment.Transaction = transaction;
-        expirePayment.CommandText = "UPDATE payment_transactions SET status='expired' WHERE order_id=$order AND status='pending' AND is_demo=0";
+        expirePayment.CommandText = "UPDATE payment_transactions SET status='expired', stock_deducted=0 WHERE order_id=$order AND status='pending' AND is_demo=0";
         expirePayment.Parameters.AddWithValue("$order", orderId);
         if (expirePayment.ExecuteNonQuery() != 1) return false;
         transaction.Commit();
@@ -2214,10 +2238,12 @@ public static class Db
             using var reader = columns.ExecuteReader();
             var hasDemoFlag = false;
             var hasTestFlag = false;
+            var hasStockDeducted = false;
             while (reader.Read())
             {
                 if (reader.GetString(1) == "is_demo") hasDemoFlag = true;
                 if (reader.GetString(1) == "is_test") hasTestFlag = true;
+                if (reader.GetString(1) == "stock_deducted") hasStockDeducted = true;
             }
             reader.Close();
             if (!hasDemoFlag)
@@ -2231,6 +2257,36 @@ public static class Db
                 using var migrate = connection.CreateCommand();
                 migrate.CommandText = "ALTER TABLE payment_transactions ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0 CHECK (is_test IN (0, 1))";
                 migrate.ExecuteNonQuery();
+            }
+            if (!hasStockDeducted)
+            {
+                using var transaction = connection.BeginTransaction();
+                using var migrate = connection.CreateCommand();
+                migrate.Transaction = transaction;
+                migrate.CommandText = """
+                    ALTER TABLE payment_transactions ADD COLUMN stock_deducted INTEGER NOT NULL DEFAULT 0 CHECK (stock_deducted IN (0, 1));
+                    UPDATE payment_transactions SET stock_deducted=1
+                    WHERE is_demo=0 AND is_test=0 AND status IN ('pending', 'paid');
+                    UPDATE artworks
+                    SET stock=MAX(0, stock - (
+                        SELECT COALESCE(SUM(oi.quantity), 0)
+                        FROM order_items oi
+                        JOIN payment_transactions p ON p.order_id=oi.order_id
+                        WHERE oi.artwork_id=artworks.id AND p.is_demo=0 AND p.is_test=1
+                          AND p.status='paid' AND p.stock_deducted=0
+                    ))
+                    WHERE EXISTS (
+                        SELECT 1
+                        FROM order_items oi
+                        JOIN payment_transactions p ON p.order_id=oi.order_id
+                        WHERE oi.artwork_id=artworks.id AND p.is_demo=0 AND p.is_test=1
+                          AND p.status='paid' AND p.stock_deducted=0
+                    );
+                    UPDATE payment_transactions SET stock_deducted=1
+                    WHERE is_demo=0 AND is_test=1 AND status='paid'
+                    """;
+                migrate.ExecuteNonQuery();
+                transaction.Commit();
             }
         }
 
@@ -2256,6 +2312,7 @@ public static class Db
                         status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'expired')),
                         is_demo INTEGER NOT NULL DEFAULT 0 CHECK (is_demo IN (0, 1)),
                         is_test INTEGER NOT NULL DEFAULT 0 CHECK (is_test IN (0, 1)),
+                        stock_deducted INTEGER NOT NULL DEFAULT 0 CHECK (stock_deducted IN (0, 1)),
                         provider_fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (provider_fee_cents >= 0),
                         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                         paid_at TEXT,
@@ -2263,9 +2320,9 @@ public static class Db
                     );
                     INSERT INTO payment_transactions_v2
                         (id, order_id, provider, payment_method, reference_number, checkout_session_id,
-                         payment_id, status, is_demo, is_test, provider_fee_cents, created_at, paid_at)
+                         payment_id, status, is_demo, is_test, stock_deducted, provider_fee_cents, created_at, paid_at)
                     SELECT id, order_id, provider, payment_method, reference_number, checkout_session_id,
-                           payment_id, status, is_demo, is_test, provider_fee_cents, created_at, paid_at
+                           payment_id, status, is_demo, is_test, stock_deducted, provider_fee_cents, created_at, paid_at
                     FROM payment_transactions;
                     DROP TABLE payment_transactions;
                     ALTER TABLE payment_transactions_v2 RENAME TO payment_transactions;

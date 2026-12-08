@@ -32,4 +32,6 @@ Railway supplies the listening `PORT`; the app binds to it automatically. HTTPS 
 
 The Railway volume stores both `data/solstice.db` and artist-uploaded images across deployments. A new volume starts empty and the app initializes a fresh database. Existing local accounts, orders, and uploaded images are **not** copied automatically; migrate them separately only after making a secure backup.
 
-Do not commit database files, uploaded customer data, payment keys, or callback tokens. Enter payment secrets only as Railway service variables. The current Xendit integration accepts development/test credentials only: test checkouts do not transfer money, and production payments and artist payouts are not enabled.
+For local development, open `<project folder>\data\solstice.db` with a SQLite viewer such as DB Browser for SQLite. On Railway, when the documented volume is mounted at `/app/persistent`, the database file is `/app/persistent/data/solstice.db`. These are separate databases; local edits do not change production data.
+
+Do not commit database files, uploaded customer data, payment keys, or callback tokens. Enter payment secrets only as Railway service variables. The current Xendit integration accepts development/test credentials only: test checkouts do not transfer money, reserve inventory while pending, release it if canceled or expired, and appear separately in the artist dashboard's test totals. Production payments and artist payouts are not enabled.
