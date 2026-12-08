@@ -5,5 +5,9 @@ obj/
 .vs/
 *.db
 data/
+uploads/
 *.log
 appsettings.Development.json
+.env
+.env.*
+!.env.example

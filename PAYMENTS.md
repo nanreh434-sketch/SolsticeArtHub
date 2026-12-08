@@ -14,7 +14,7 @@ The script asks for the test secret key and webhook token in hidden prompts, the
 
 The checkout sends the selected card or GCash method to Xendit. Test payments do not move real money, reserve or reduce artwork stock, count as real sales, or allow fulfillment. Artist dashboards keep test amounts separate from actual earnings.
 
-Xendit requires HTTPS return URLs, and webhook delivery requires a public URL. A local `http://127.0.0.1:5080` address is not sufficient; expose the local app through a secure HTTPS tunnel or deploy it to an HTTPS host, then enter that URL when prompted. In the Xendit dashboard, configure the Payment Session completed and expired events to:
+Xendit requires HTTPS return URLs, and webhook delivery requires a public URL. A local `http://127.0.0.1:5080` address is not sufficient; expose the local app through a temporary HTTPS tunnel or deploy it to a stable HTTPS host such as Railway, then use that URL for the Xendit public base URL. See [RAILWAY.md](./RAILWAY.md) for deployment instructions. In the Xendit dashboard, configure the Payment Session completed and expired events to:
 
 ```text
 https://your-public-host/api/payments/xendit/webhook

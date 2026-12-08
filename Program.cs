@@ -12,15 +12,23 @@ using Microsoft.Data.Sqlite;
 
 var builder = WebApplication.CreateBuilder(args);
 var configuredUrls = Environment.GetEnvironmentVariable("ASPNETCORE_URLS");
-builder.WebHost.UseUrls(string.IsNullOrWhiteSpace(configuredUrls) ? "http://localhost:5080" : configuredUrls);
+var port = Environment.GetEnvironmentVariable("PORT");
+var defaultUrl = int.TryParse(port, out var portNumber) && portNumber is > 0 and <= 65535
+    ? $"http://0.0.0.0:{portNumber}"
+    : "http://localhost:5080";
+builder.WebHost.UseUrls(string.IsNullOrWhiteSpace(configuredUrls) ? defaultUrl : configuredUrls);
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
 });
-SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_winsqlite3());
 var rootPath = builder.Environment.ContentRootPath;
-var databasePath = Path.Combine(rootPath, "data", "solstice.db");
-Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
+var configuredStoragePath = Environment.GetEnvironmentVariable("SOLSTICE_DATA_DIR");
+var storagePath = string.IsNullOrWhiteSpace(configuredStoragePath) ? rootPath : Path.GetFullPath(configuredStoragePath);
+var dataDirectory = Path.Combine(storagePath, "data");
+var uploadDirectory = Path.Combine(storagePath, "uploads");
+var databasePath = Path.Combine(dataDirectory, "solstice.db");
+Directory.CreateDirectory(dataDirectory);
+Directory.CreateDirectory(uploadDirectory);
 Db.ConnectionString = new SqliteConnectionStringBuilder
 {
     DataSource = databasePath,
@@ -68,6 +76,13 @@ app.UseDefaultFiles(new DefaultFilesOptions
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(rootPath),
+    ContentTypeProvider = contentTypeProvider,
+    ServeUnknownFileTypes = false
+});
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(uploadDirectory),
+    RequestPath = "/uploads",
     ContentTypeProvider = contentTypeProvider,
     ServeUnknownFileTypes = false
 });
@@ -1161,8 +1176,6 @@ app.MapPost("/api/artist/uploads", async (HttpContext context) =>
         return Results.BadRequest(new { error = "Upload a valid JPEG, PNG, or WebP image." });
 
     var fileName = Guid.NewGuid().ToString("N") + extension;
-    var uploadDirectory = Path.Combine(rootPath, "uploads");
-    Directory.CreateDirectory(uploadDirectory);
     var filePath = Path.Combine(uploadDirectory, fileName);
     input.Position = 0;
     await using (var output = new FileStream(filePath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
