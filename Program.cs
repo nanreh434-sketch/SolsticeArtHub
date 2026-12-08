@@ -1247,7 +1247,7 @@ app.MapGet("/api/artist/commissions", (HttpContext context, string? status) =>
     using var command = connection.CreateCommand();
     command.CommandText = """
         SELECT c.id, c.collector_id, u.name, c.title, c.details, c.budget, c.due_date,
-               c.reference_image, c.status, c.artist_message, c.created_at
+               c.reference_image, c.status, c.artist_message, c.collector_message, c.created_at
         FROM commissions c JOIN users u ON u.id=c.collector_id
         WHERE c.artist_id=$artist AND ($status IS NULL OR c.status=$status)
         ORDER BY CASE c.status WHEN 'New' THEN 0 WHEN 'Negotiating' THEN 1 WHEN 'In progress' THEN 2 ELSE 3 END, c.created_at DESC
@@ -1256,7 +1256,7 @@ app.MapGet("/api/artist/commissions", (HttpContext context, string? status) =>
     command.Parameters.AddWithValue("$status", (object?)status ?? DBNull.Value);
     using var reader = command.ExecuteReader();
     var list = new List<object>();
-    while (reader.Read()) list.Add(new { id = reader.GetInt32(0), collectorId = reader.GetInt32(1), collector = reader.GetString(2), title = reader.GetString(3), details = reader.GetString(4), budget = reader.GetDouble(5), dueDate = reader.GetString(6), referenceImage = Db.NullableString(reader, 7), status = reader.GetString(8), artistMessage = Db.NullableString(reader, 9), createdAt = reader.GetString(10) });
+    while (reader.Read()) list.Add(new { id = reader.GetInt32(0), collectorId = reader.GetInt32(1), collector = reader.GetString(2), title = reader.GetString(3), details = reader.GetString(4), budget = reader.GetDouble(5), dueDate = reader.GetString(6), referenceImage = Db.NullableString(reader, 7), status = reader.GetString(8), artistMessage = Db.NullableString(reader, 9), collectorMessage = Db.NullableString(reader, 10), createdAt = reader.GetString(11) });
     return Results.Ok(list);
 });
 
@@ -1266,21 +1266,66 @@ app.MapPatch("/api/artist/commissions/{id:int}", (HttpContext context, int id, C
     if (user is null) return Unauthorized();
     if (user.Role != "artist") return Forbidden();
     var allowed = new[] { "Negotiating", "In progress", "Done", "Declined" };
-    if (request.Status is null || !allowed.Contains(request.Status, StringComparer.Ordinal))
-        return Results.BadRequest(new { error = "Choose a valid next commission status." });
+    var message = request.Message?.Trim();
+    if ((request.Status is null && string.IsNullOrWhiteSpace(message)) ||
+        (request.Status is not null && !allowed.Contains(request.Status, StringComparer.Ordinal)))
+        return Results.BadRequest(new { error = "Choose a valid status or enter a message." });
     if (request.Budget is <= 0 or > 1000000)
         return Results.BadRequest(new { error = "Budget must be greater than zero." });
+    if (message is { Length: > 3000 })
+        return Results.BadRequest(new { error = "Messages must be 3000 characters or fewer." });
     using var connection = Db.Open();
     using var command = connection.CreateCommand();
     command.CommandText = """
-        UPDATE commissions SET status=$status, budget=COALESCE($budget, budget), artist_message=$message
+        UPDATE commissions
+        SET status=COALESCE($status, status), budget=COALESCE($budget, budget),
+            artist_message=COALESCE(NULLIF($message, ''), artist_message)
         WHERE id=$id AND artist_id=$artist
         """;
-    command.Parameters.AddWithValue("$status", request.Status);
+    command.Parameters.AddWithValue("$status", (object?)request.Status ?? DBNull.Value);
     command.Parameters.AddWithValue("$budget", (object?)request.Budget ?? DBNull.Value);
-    command.Parameters.AddWithValue("$message", (object?)(request.Message?.Trim()) ?? DBNull.Value);
+    command.Parameters.AddWithValue("$message", (object?)message ?? DBNull.Value);
     command.Parameters.AddWithValue("$id", id);
     command.Parameters.AddWithValue("$artist", user.Id);
+    if (command.ExecuteNonQuery() == 0) return Results.NotFound(new { error = "Commission not found." });
+    return Results.Ok(new { updated = true });
+});
+
+app.MapGet("/api/collector/commissions", (HttpContext context) =>
+{
+    var user = Db.CurrentUser(context);
+    if (user is null) return Unauthorized();
+    if (user.Role != "collector") return Forbidden();
+    using var connection = Db.Open();
+    using var command = connection.CreateCommand();
+    command.CommandText = """
+        SELECT c.id, c.artist_id, u.name, c.title, c.details, c.budget, c.due_date,
+               c.reference_image, c.status, c.artist_message, c.collector_message, c.created_at
+        FROM commissions c JOIN users u ON u.id=c.artist_id
+        WHERE c.collector_id=$collector
+        ORDER BY c.created_at DESC
+        """;
+    command.Parameters.AddWithValue("$collector", user.Id);
+    using var reader = command.ExecuteReader();
+    var list = new List<object>();
+    while (reader.Read()) list.Add(new { id = reader.GetInt32(0), artistId = reader.GetInt32(1), artist = reader.GetString(2), title = reader.GetString(3), details = reader.GetString(4), budget = reader.GetDouble(5), dueDate = reader.GetString(6), referenceImage = Db.NullableString(reader, 7), status = reader.GetString(8), artistMessage = Db.NullableString(reader, 9), collectorMessage = Db.NullableString(reader, 10), createdAt = reader.GetString(11) });
+    return Results.Ok(list);
+});
+
+app.MapPatch("/api/collector/commissions/{id:int}", (HttpContext context, int id, CommissionReply request) =>
+{
+    var user = Db.CurrentUser(context);
+    if (user is null) return Unauthorized();
+    if (user.Role != "collector") return Forbidden();
+    var message = request.Message?.Trim();
+    if (string.IsNullOrWhiteSpace(message) || message.Length > 3000)
+        return Results.BadRequest(new { error = "Enter a message of 1 to 3000 characters." });
+    using var connection = Db.Open();
+    using var command = connection.CreateCommand();
+    command.CommandText = "UPDATE commissions SET collector_message=$message WHERE id=$id AND collector_id=$collector";
+    command.Parameters.AddWithValue("$message", message);
+    command.Parameters.AddWithValue("$id", id);
+    command.Parameters.AddWithValue("$collector", user.Id);
     if (command.ExecuteNonQuery() == 0) return Results.NotFound(new { error = "Commission not found." });
     return Results.Ok(new { updated = true });
 });
@@ -1504,6 +1549,7 @@ public sealed record CartItemRequest(int ArtworkId, int Quantity, string? PrintS
 public sealed record CartQuantityRequest(int Quantity);
 public sealed record CheckoutRequest(string? ShippingName, string? Address, string? City, string? PostalCode, string PaymentMethod = "card");
 public sealed record CommissionUpdate(string? Status, double? Budget, string? Message);
+public sealed record CommissionReply(string? Message);
 public sealed record CommissionCreate(int ArtistId, string? Title, string? Details, double Budget, string? DueDate, string? ReferenceImage);
 public sealed record OrderStatusRequest(string? Status);
 public sealed record ProfileUpdate(string? Name, string? Bio, string? Location);
@@ -2287,6 +2333,24 @@ public static class Db
                     """;
                 migrate.ExecuteNonQuery();
                 transaction.Commit();
+            }
+        }
+
+        using (var columns = connection.CreateCommand())
+        {
+            columns.CommandText = "PRAGMA table_info(commissions)";
+            using var reader = columns.ExecuteReader();
+            var hasCollectorMessage = false;
+            while (reader.Read())
+            {
+                if (reader.GetString(1) == "collector_message") hasCollectorMessage = true;
+            }
+            reader.Close();
+            if (!hasCollectorMessage)
+            {
+                using var migrate = connection.CreateCommand();
+                migrate.CommandText = "ALTER TABLE commissions ADD COLUMN collector_message TEXT";
+                migrate.ExecuteNonQuery();
             }
         }
 

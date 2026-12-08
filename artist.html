@@ -37,7 +37,8 @@
                 <div><strong id="follower-count">0</strong><span>Followers</span></div>
                 <div><strong id="sold-count">0</strong><span>Sold</span></div>
             </div>
-            <details class="commission-request">
+            <a class="commission-request-login" id="commission-request-login" href="#" hidden>Sign in as a collector to request a commission</a>
+            <details class="commission-request" id="commission-request" hidden>
                 <summary>Request a commission</summary>
                 <form id="commission-request-form">
                     <label for="commission-title">What would you like?</label>
@@ -148,9 +149,14 @@ async function loadArtistProfile() {
         document.getElementById('follow-button').hidden = true;
         if (user.id === artist.id) document.getElementById('edit-profile-button').hidden = false;
     } else if (user && user.role === 'collector') {
+        document.getElementById('commission-request').hidden = false;
         const following = await Api.request('/collector/following');
         isFollowing = following.some((item) => item.id === artist.id);
         updateFollowButton();
+    } else if (!user) {
+        const login = document.getElementById('commission-request-login');
+        login.href = 'Login.html?role=collector&returnTo=' + encodeURIComponent(location.pathname + location.search);
+        login.hidden = false;
     }
 }
 

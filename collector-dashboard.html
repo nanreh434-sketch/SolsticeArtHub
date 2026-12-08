@@ -21,6 +21,7 @@
             <button type="button" class="active" data-view="overview"><span>⌂</span>Overview</button>
             <button type="button" data-view="discover"><span>⌕</span>Discover Art</button>
             <button type="button" data-view="saved"><span>♡</span>Saved Works</button>
+            <button type="button" data-view="commissions"><span>✦</span>Commission Requests</button>
             <button type="button" data-view="collected"><span>▧</span>My Collection</button>
             <button type="button" data-view="following"><span>♧</span>Following</button>
             <button type="button" data-view="profile"><span>◉</span>My Profile</button>
@@ -43,6 +44,8 @@
 const content = document.getElementById('collector-dashboard-content');
 const heading = document.getElementById('collector-dashboard-title');
 let collector;
+let commissions = [];
+let activeCommissionId;
 
 function node(tag, className, text) {
     const element = document.createElement(tag);
@@ -193,6 +196,68 @@ async function renderSaved() {
     showArtworkGrid(works, { saved:true });
 }
 
+async function renderCommissions() {
+    setActiveView('commissions', 'Commission Requests');
+    commissions = await Api.request('/collector/commissions');
+    if (!commissions.length) {
+        showEmpty('No commission requests yet', 'Visit an artist profile to request a custom artwork.', 'discover');
+        return;
+    }
+    const wrapper = node('div', 'commission-workspace');
+    const list = node('section', 'commission-list-panel');
+    const listHeading = node('div', 'dash-panel-heading');
+    listHeading.append(node('h2', '', 'Your requests'), node('span', '', commissions.length + ' requests'));
+    list.appendChild(listHeading);
+    const briefList = node('div', 'commission-brief-list');
+    commissions.forEach((item) => {
+        const brief = node('button', 'commission-brief' + (item.id === activeCommissionId ? ' selected' : ''));
+        brief.type = 'button';
+        brief.dataset.commission = String(item.id);
+        const image = node('img');
+        image.src = item.referenceImage || 'assets/logo.png';
+        image.alt = '';
+        const detail = node('span');
+        detail.append(node('strong', '', item.artist), node('small', '', item.title), node('small', '', money(item.budget) + ' · Due ' + item.dueDate));
+        brief.append(image, detail, node('em', '', item.status));
+        briefList.appendChild(brief);
+    });
+    list.appendChild(briefList);
+
+    const selected = commissions.find((item) => item.id === activeCommissionId) || commissions[0];
+    activeCommissionId = selected.id;
+    const detail = node('section', 'commission-detail-panel');
+    detail.append(node('span', 'status-pill status-orange', selected.status), node('h2', '', 'Request for ' + selected.artist), node('p', '', selected.title));
+    detail.appendChild(node('p', 'brief-description', selected.details));
+    detail.append(node('p', '', 'Budget: ' + money(selected.budget) + ' · Due: ' + selected.dueDate));
+    const messages = node('div', 'commission-message-thread');
+    [
+        ['Your latest message', selected.collectorMessage],
+        [selected.artist + "'s latest message", selected.artistMessage]
+    ].forEach(([label, text]) => {
+        if (!text) return;
+        const messageCard = node('article', 'commission-message-item');
+        messageCard.append(node('strong', '', label), node('p', '', text));
+        messages.appendChild(messageCard);
+    });
+    if (!messages.childElementCount) messages.appendChild(node('p', 'commission-message-empty', 'No messages yet.'));
+    detail.appendChild(messages);
+    const messageLabel = node('label', 'commission-message-label', 'Message to artist');
+    messageLabel.htmlFor = 'collector-commission-message';
+    const message = node('textarea');
+    message.id = 'collector-commission-message';
+    message.maxLength = 3000;
+    message.placeholder = 'Write a reply to the artist…';
+    detail.append(messageLabel, message);
+    const actions = node('div', 'commission-actions');
+    const send = node('button', 'dash-button', 'Send message');
+    send.type = 'button';
+    send.dataset.commissionReply = String(selected.id);
+    actions.appendChild(send);
+    detail.appendChild(actions);
+    wrapper.append(list, detail);
+    content.appendChild(wrapper);
+}
+
 async function renderOrders() {
     setActiveView('collected', 'My Collection');
     const orders = await Api.request('/collector/orders');
@@ -285,6 +350,7 @@ const views = {
     overview:renderOverview,
     discover:renderDiscover,
     saved:renderSaved,
+    commissions:renderCommissions,
     collected:renderOrders,
     following:renderFollowing,
     profile:renderProfile
@@ -324,6 +390,25 @@ content.addEventListener('click', async (event) => {
     if (unfollow) {
         try { await Api.request('/collector/following/' + unfollow.dataset.unfollow, { method:'DELETE' }); await openView('following'); }
         catch (error) { alert(error.message); }
+        return;
+    }
+    const commission = event.target.closest('[data-commission]');
+    if (commission) {
+        activeCommissionId = Number(commission.dataset.commission);
+        await renderCommissions();
+        return;
+    }
+    const reply = event.target.closest('[data-commission-reply]');
+    if (reply) {
+        const message = document.getElementById('collector-commission-message').value.trim();
+        if (!message) { alert('Write a message before sending.'); return; }
+        try {
+            await Api.request('/collector/commissions/' + reply.dataset.commissionReply, {
+                method:'PATCH',
+                body:JSON.stringify({ message })
+            });
+            await renderCommissions();
+        } catch (error) { alert(error.message); }
     }
 });
 content.addEventListener('submit', async (event) => {

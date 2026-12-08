@@ -2454,6 +2454,37 @@ footer{
     min-height:62px;
 }
 
+.commission-message-thread{
+    display:grid;
+    gap:8px;
+    margin:15px 0;
+}
+
+.commission-message-item{
+    padding:10px 12px;
+    border:1px solid rgba(255,133,66,.18);
+    border-radius:9px;
+    background:rgba(23,9,9,.55);
+}
+
+.commission-message-item strong{
+    color:#f0a27a;
+    font-size:11px;
+}
+
+.commission-message-item p,
+.commission-message-empty{
+    margin:6px 0 0;
+    color:#cdb9b2;
+    font-size:12px;
+    line-height:1.55;
+    white-space:pre-wrap;
+}
+
+.commission-message-empty{
+    margin:0;
+}
+
 .commission-actions{
     display:flex;
     flex-wrap:wrap;
@@ -2610,6 +2641,11 @@ footer{
     border:1px solid rgba(255,133,66,.24);
     border-radius:10px;
     background:rgba(23,9,9,.55);
+}
+
+.commission-request-login{
+    color:#f0a27a;
+    text-decoration:underline;
 }
 
 .commission-request summary{

@@ -299,12 +299,25 @@ async function renderCommissions() {
     detail.append(node('span','status-pill status-orange',selected.status),node('h2','','Brief from '+selected.collector),node('p','',selected.title));
     detail.appendChild(node('p','brief-description',selected.details));
     detail.append(node('p','','Budget: '+money(selected.budget)+' · Due: '+selected.dueDate));
+    const messages = node('div','commission-message-thread');
+    [
+        ["Collector's latest message",selected.collectorMessage],
+        ['Your latest message',selected.artistMessage]
+    ].forEach(([label,text]) => {
+        if (!text) return;
+        const messageCard = node('article','commission-message-item');
+        messageCard.append(node('strong','',label),node('p','',text));
+        messages.appendChild(messageCard);
+    });
+    if (!messages.childElementCount) messages.appendChild(node('p','commission-message-empty','No messages yet.'));
+    detail.appendChild(messages);
     const messageLabel=node('label','commission-message-label','Message to collector'); messageLabel.htmlFor='commission-message';
-    const message=node('textarea'); message.id='commission-message'; message.value=selected.artistMessage || '';
+    const message=node('textarea'); message.id='commission-message'; message.maxLength=3000; message.placeholder='Write a reply to the collector…';
     const budgetLabel=node('label','commission-message-label','Proposed price (₱)'); budgetLabel.htmlFor='counter-offer';
     const budget=node('input'); budget.id='counter-offer'; budget.type='number'; budget.min='1'; budget.value=String(selected.budget);
     detail.append(messageLabel,message,budgetLabel,budget);
     const actions=node('div','commission-actions');
+    actions.append(button('Send message','commissionMessage'));
     if (selected.status === 'New' || selected.status === 'Negotiating') {
         actions.append(button('Accept / start work','commissionAction','In progress'),button('Counter / negotiate','commissionAction','Negotiating'),button('Decline','commissionAction','Declined'));
     } else if (selected.status === 'In progress') actions.append(button('Mark complete','commissionAction','Done'));
@@ -386,12 +399,20 @@ content.addEventListener('click',async(event)=>{
     if(filter){window.commissionFilter=filter.dataset.commissionFilter;activeCommissionId=undefined;renderCommissions();return;}
     const brief=event.target.closest('[data-commission]');
     if(brief){activeCommissionId=Number(brief.dataset.commission);renderCommissions();return;}
+    const commissionMessage=event.target.closest('[data-commission-message]');
+    if(commissionMessage){
+        const item=commissions.find((commission)=>commission.id===activeCommissionId);
+        const message=document.getElementById('commission-message').value.trim();
+        if(!item||!message){if(!message)alert('Write a message before sending.');return;}
+        try{await Api.request('/artist/commissions/'+item.id,{method:'PATCH',body:JSON.stringify({message})});await renderCommissions();}
+        catch(error){alert(error.message);}return;
+    }
     const commissionAction=event.target.closest('[data-commission-action]');
     if(commissionAction){
         const item=commissions.find((commission)=>commission.id===activeCommissionId);
         if(!item)return;
         const budgetValue=Number(document.getElementById('counter-offer').value);
-        const payload={status:commissionAction.dataset.commissionAction,message:document.getElementById('commission-message').value};
+        const payload={status:commissionAction.dataset.commissionAction,message:document.getElementById('commission-message').value.trim()};
         if(payload.status==='Negotiating')payload.budget=budgetValue;
         try{await Api.request('/artist/commissions/'+item.id,{method:'PATCH',body:JSON.stringify(payload)});window.commissionFilter=payload.status;await renderCommissions();}
         catch(error){alert(error.message);}return;

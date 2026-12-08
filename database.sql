@@ -142,6 +142,7 @@ CREATE TABLE IF NOT EXISTS commissions (
     reference_image TEXT,
     status TEXT NOT NULL DEFAULT 'New' CHECK (status IN ('New', 'Negotiating', 'In progress', 'Done', 'Declined')),
     artist_message TEXT,
+    collector_message TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (artist_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (collector_id) REFERENCES users(id) ON DELETE CASCADE
